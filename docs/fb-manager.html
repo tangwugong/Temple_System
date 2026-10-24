@@ -1,0 +1,491 @@
+﻿<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Facebook 嵌入參數設定管理 - 五公祖師巖</title>
+    <!-- 引入 CDN 資源 (避免本地缺檔導致空白) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <style>
+        [v-cloak] {
+            display: none;
+        }
+
+        .text-glow-gold {
+            text-shadow: 0 0 15px rgba(245, 158, 11, 0.45);
+        }
+    </style>
+</head>
+<body class="bg-[#FDFBF7] text-slate-800 font-sans min-h-screen selection:bg-amber-800 selection:text-white">
+    <div id="app" v-cloak class="max-w-7xl mx-auto px-4 py-6 sm:py-8 space-y-6">
+
+        <!-- 頂部標題列 -->
+        <div class="relative overflow-hidden rounded-3xl p-6 sm:p-8 bg-gradient-to-r from-amber-950 via-stone-900 to-red-950 text-white shadow-xl border-2 border-amber-500/40 flex flex-wrap justify-between items-center gap-4">
+            <div class="space-y-1.5 z-10">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-950/80 border border-amber-400/80 text-amber-300 text-xs font-bold font-mono">
+                    <span>🎬</span> 宮務系統 ‧ FB 粉專與影音嵌入管理後台
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-black font-serif tracking-widest text-amber-50 text-glow-gold">
+                    Facebook 嵌入代碼參數配置 Table
+                </h1>
+                <p class="text-xs sm:text-sm text-amber-100/80 max-w-2xl leading-relaxed">
+                    集中維護全站 Facebook 嵌入項目，全面支援「粉絲專頁外掛 (Page Plugin)」與「嵌入影片/直播 (Embed Video)」，設定後呈現網頁（fb-display.html）即時同步連動。
+                </p>
+            </div>
+
+            <div class="flex items-center gap-3 z-10">
+                <a href="index.html" class="px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl border border-white/20 backdrop-blur-sm transition-all flex items-center gap-1.5">
+                    <span>🏠</span> 返回大廳
+                </a>
+                <a href="fb-display.html" target="_blank" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow transition-all flex items-center gap-1.5">
+                    <span>🖥️</span> 開啟呈現頁 ➔
+                </a>
+            </div>
+        </div>
+
+        <!-- 左右雙欄：左側新增/編輯表單 (4 欄) + 右側設定 Table 清冊 (8 欄) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- 左側：參數表單 (4 欄) -->
+            <div class="lg:col-span-4 bg-white p-6 rounded-3xl border border-amber-200/90 shadow-sm space-y-4 text-xs">
+                <div class="border-b border-amber-100 pb-2 flex justify-between items-center">
+                    <h3 class="font-bold text-sm text-slate-900 flex items-center gap-1.5">
+                        <span>✍️</span> {{ form.id ? '編輯嵌入項目' : '新增 Facebook 嵌入配置' }}
+                    </h3>
+                    <button v-if="form.id" @click="resetForm" class="text-xs text-gray-500 hover:underline">
+                        重設表單
+                    </button>
+                </div>
+
+                <div class="space-y-3">
+                    <!-- 嵌入類型選擇：粉專 vs 影片/直播 -->
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">嵌入類型 (Embed Type) *</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" @click="form.embedType = 'PAGE'"
+                                    :class="form.embedType === 'PAGE' ? 'bg-amber-800 text-white font-bold border-amber-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+                                    class="py-2 px-3 rounded-xl border transition-all text-xs flex items-center justify-center gap-1">
+                                <span>📄</span> 粉絲專頁 (Page)
+                            </button>
+                            <button type="button" @click="form.embedType = 'VIDEO'"
+                                    :class="form.embedType === 'VIDEO' ? 'bg-amber-800 text-white font-bold border-amber-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+                                    class="py-2 px-3 rounded-xl border transition-all text-xs flex items-center justify-center gap-1">
+                                <span>🎥</span> 影片 / 直播 (Video)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">配置代碼 Key (英數唯一值) *</label>
+                        <input v-model="form.key" type="text" placeholder="例：ritual_live, main_video"
+                               :disabled="!!form.id"
+                               class="w-full border border-amber-200 rounded-xl px-3 py-2 font-mono font-bold outline-none focus:border-amber-700 disabled:bg-slate-100 text-slate-800" />
+                        <p class="text-[10px] text-slate-400 mt-0.5">呼叫網址參數：fb-display.html?key={{ form.key || 'xxx' }}</p>
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">區域名稱 / 影音標題 *</label>
+                        <input v-model="form.title" type="text" placeholder="例：甲辰年五公菩薩起壇祈安大典精華"
+                               class="w-full border border-amber-200 rounded-xl px-3 py-2 outline-none focus:border-amber-700 font-bold" />
+                    </div>
+
+                    <!-- 網址輸入區：依類型提示 -->
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">
+                            {{ form.embedType === 'VIDEO' ? 'Facebook 影片或直播網址 *' : 'Facebook 粉絲專頁網址 *' }}
+                        </label>
+                        <input v-model="form.pageUrl" type="text"
+                               :placeholder="form.embedType === 'VIDEO' ? 'https://www.facebook.com/watch/?v=... 或 /videos/...' : 'https://www.facebook.com/...'"
+                               class="w-full border border-amber-200 rounded-xl px-3 py-2 font-mono text-[11px] outline-none focus:border-amber-700 bg-amber-50/20" />
+                    </div>
+
+                    <!-- 【影片類型專屬參數】 -->
+                    <div v-if="form.embedType === 'VIDEO'" class="p-3 bg-amber-50/40 rounded-2xl border border-amber-200 space-y-2">
+                        <span class="font-bold text-amber-950 flex items-center gap-1">
+                            <span>🎬</span> 影片專屬設定
+                        </span>
+                        <label class="flex items-center justify-between cursor-pointer p-1 hover:bg-amber-100/40 rounded-lg">
+                            <span class="text-slate-700">允許全螢幕播放 (allowfullscreen)</span>
+                            <input type="checkbox" v-model="form.allowFullScreen" class="w-4 h-4 rounded text-amber-700" />
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer p-1 hover:bg-amber-100/40 rounded-lg">
+                            <span class="text-slate-700">自動播放 (autoplay)</span>
+                            <input type="checkbox" v-model="form.autoplay" class="w-4 h-4 rounded text-amber-700" />
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer p-1 hover:bg-amber-100/40 rounded-lg">
+                            <span class="text-slate-700">顯示貼文內文說明 (show-text)</span>
+                            <input type="checkbox" v-model="form.showText" class="w-4 h-4 rounded text-amber-700" />
+                        </label>
+                    </div>
+
+                    <!-- 【粉專類型專屬參數】 -->
+                    <div v-if="form.embedType === 'PAGE'" class="space-y-3">
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1.5">展示標籤頁 (Tabs)</label>
+                            <div class="flex flex-wrap gap-2.5">
+                                <label class="flex items-center gap-1 cursor-pointer font-bold text-slate-700">
+                                    <input type="checkbox" v-model="form.tabTimeline" class="w-4 h-4 rounded text-blue-600" />
+                                    <span>動態 (timeline)</span>
+                                </label>
+                                <label class="flex items-center gap-1 cursor-pointer font-bold text-slate-700">
+                                    <input type="checkbox" v-model="form.tabEvents" class="w-4 h-4 rounded text-blue-600" />
+                                    <span>活動 (events)</span>
+                                </label>
+                                <label class="flex items-center gap-1 cursor-pointer font-bold text-slate-700">
+                                    <input type="checkbox" v-model="form.tabMessages" class="w-4 h-4 rounded text-blue-600" />
+                                    <span>私訊 (messages)</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1.5 pt-1 border-t border-slate-100">
+                            <label class="flex items-center justify-between cursor-pointer p-1 hover:bg-slate-50 rounded-lg">
+                                <span class="text-slate-700">自適應容器寬度 (adapt-container-width)</span>
+                                <input type="checkbox" v-model="form.adaptContainerWidth" class="w-4 h-4 rounded" />
+                            </label>
+                            <label class="flex items-center justify-between cursor-pointer p-1 hover:bg-slate-50 rounded-lg">
+                                <span class="text-slate-700">使用小型標頭 (small-header)</span>
+                                <input type="checkbox" v-model="form.smallHeader" class="w-4 h-4 rounded" />
+                            </label>
+                            <label class="flex items-center justify-between cursor-pointer p-1 hover:bg-slate-50 rounded-lg">
+                                <span class="text-slate-700">隱藏封面圖 (hide-cover)</span>
+                                <input type="checkbox" v-model="form.hideCover" class="w-4 h-4 rounded" />
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 寬度與高度設定 -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">外掛寬度 (px)</label>
+                            <input v-model.number="form.width" type="number" min="180" max="1000" step="10"
+                                   class="w-full border border-amber-200 rounded-xl px-2.5 py-1.5 font-mono text-xs outline-none focus:border-amber-700" />
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">外掛高度 (px)</label>
+                            <input v-model.number="form.height" type="number" min="70" max="1000" step="50"
+                                   class="w-full border border-amber-200 rounded-xl px-2.5 py-1.5 font-mono text-xs outline-none focus:border-amber-700" />
+                        </div>
+                    </div>
+
+                    <button @click="saveConfig"
+                            :disabled="isSubmitting"
+                            class="w-full py-2.5 bg-amber-800 hover:bg-amber-900 active:scale-95 disabled:bg-slate-400 text-white font-bold rounded-xl shadow transition-all flex items-center justify-center gap-1.5">
+                        <span>💾</span> {{ isSubmitting ? '正在儲存中...' : (form.id ? '儲存修改' : '加入配置 Table') }}
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右側：配置 Table 清冊 (8 欄) -->
+            <div class="lg:col-span-8 bg-white p-6 rounded-3xl border border-amber-200/90 shadow-sm space-y-4 text-xs">
+                <div class="flex flex-wrap justify-between items-center border-b border-amber-100 pb-3 gap-2">
+                    <div>
+                        <h3 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                            <span>📋</span> Facebook 嵌入項目配置清單 (共 {{ configs.length }} 筆)
+                        </h3>
+                        <p class="text-[11px] text-slate-400">點擊「呈現」開啟 fb-display.html 檢視粉專動態牆或影片播放效果</p>
+                    </div>
+
+                    <button @click="loadConfigs" class="text-xs text-amber-800 hover:underline flex items-center gap-1">
+                        <span>🔄</span> 重新整理清冊
+                    </button>
+                </div>
+
+                <!-- 資料表格 -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-amber-50 text-amber-950 font-bold border-b border-amber-200">
+                                <th class="p-3">類型</th>
+                                <th class="p-3">代碼 (Key)</th>
+                                <th class="p-3">名稱 / 標題</th>
+                                <th class="p-3">展示標籤 / 屬性</th>
+                                <th class="p-3">寬 × 高 (px)</th>
+                                <th class="p-3 text-center">操作動作</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 font-sans">
+                            <tr v-for="cfg in configs" :key="cfg.key" class="hover:bg-amber-50/40">
+                                <td class="p-3">
+                                    <span v-if="cfg.embedType === 'VIDEO'"
+                                          class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[10px] inline-flex items-center gap-1 border border-rose-300">
+                                        <span>🎥</span> 影片
+                                    </span>
+                                    <span v-else
+                                          class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold text-[10px] inline-flex items-center gap-1 border border-blue-300">
+                                        <span>📄</span> 粉專
+                                    </span>
+                                </td>
+                                <td class="p-3 font-mono font-bold text-amber-900">{{ cfg.key }}</td>
+                                <td class="p-3 font-bold text-slate-800">{{ cfg.title }}</td>
+                                <td class="p-3">
+                                    <span v-if="cfg.embedType === 'VIDEO'" class="text-[10px] text-slate-500 font-mono">
+                                        全螢幕:{{ cfg.allowFullScreen !== false ? '是' : '否' }} | 自動:{{ cfg.autoplay ? '是' : '否' }}
+                                    </span>
+                                    <span v-else class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-mono text-[10px] font-bold">
+                                        {{ getTabsString(cfg) }}
+                                    </span>
+                                </td>
+                                <td class="p-3 font-mono text-slate-600">{{ cfg.width }} × {{ cfg.height }}</td>
+                                <td class="p-3 text-center space-x-2 whitespace-nowrap">
+                                    <a :href="`fb-display.html?key=${cfg.key}`" target="_blank"
+                                       class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-bold border border-blue-200 transition-all inline-flex items-center gap-1">
+                                        <span>🖥️</span> 呈現
+                                    </a>
+                                    <button @click="editConfig(cfg)" class="text-amber-800 hover:underline font-bold">編輯</button>
+                                    <button @click="deleteConfig(cfg.key)" class="text-red-600 hover:underline font-bold">刪除</button>
+                                </td>
+                            </tr>
+                            <tr v-if="configs.length === 0">
+                                <td colspan="6" class="text-center py-10 text-slate-400">目前尚無嵌入項目，請從左側表單新增。</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 呈現網頁串接教學提示 -->
+                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5 text-[11px] text-slate-600">
+                    <div class="font-bold text-slate-800 flex items-center gap-1">
+                        <span>💡</span> 嵌入影片與粉專動態調用方式：
+                    </div>
+                    <p>
+                        在系統任何網頁中使用 <code class="bg-amber-100 px-1 py-0.5 rounded font-mono text-amber-950 font-bold">&lt;iframe src="fb-display.html?key=配置代碼"&gt;</code>，或直接點擊上方「呈現」，呈現頁即會自動判斷項目屬於「粉專動態牆」或「嵌入影片播放器」，完成自動轉譯與渲染！
+                    </p>
+                </div>
+            </div>
+
+        </div>
+
+        <footer class="text-center text-xs text-slate-400 font-mono pt-4">
+            五公祖師巖 宮務資訊管理系統 ‧ Facebook 參數配置管理 Table (支援 Video 影音嵌入)
+        </footer>
+
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted } = Vue;
+
+        createApp({
+            setup() {
+                const getBaseUrl = () => {
+                    let base = (typeof getApiBase === 'function') ? getApiBase() : ((typeof API_BASE !== 'undefined') ? API_BASE : '/api');
+                    return base.replace(/\/+$/, '');
+                };
+
+                const STORAGE_KEY = 'temple_fb_embed_configs';
+
+                // 本地預設備援資料 (涵蓋粉專與影音直播兩種類型)
+                const defaultConfigs = [
+                    {
+                        id: 1,
+                        key: 'home_main',
+                        embedType: 'PAGE',
+                        title: '大殿首頁主社群動態牆',
+                        pageUrl: 'https://www.facebook.com/profile.php?id=100081917586101',
+                        tabTimeline: true,
+                        tabEvents: true,
+                        tabMessages: false,
+                        width: 500,
+                        height: 650,
+                        adaptContainerWidth: true,
+                        smallHeader: false,
+                        hideCover: false,
+                        showFacepile: true
+                    },
+                    {
+                        id: 2,
+                        key: 'blessing_live',
+                        embedType: 'VIDEO',
+                        title: '五公菩薩聖誕祝壽法會精華影音',
+                        pageUrl: 'https://www.facebook.com/facebook/videos/10153231379946729/',
+                        allowFullScreen: true,
+                        autoplay: false,
+                        showText: true,
+                        width: 500,
+                        height: 400
+                    }
+                ];
+
+                const configs = ref([]);
+                const isSubmitting = ref(false);
+
+                const form = ref({
+                    id: null,
+                    key: '',
+                    embedType: 'VIDEO',
+                    title: '',
+                    pageUrl: '',
+                    allowFullScreen: true,
+                    autoplay: false,
+                    showText: false,
+                    tabTimeline: true,
+                    tabEvents: false,
+                    tabMessages: false,
+                    width: 500,
+                    height: 400,
+                    adaptContainerWidth: true,
+                    smallHeader: false,
+                    hideCover: false,
+                    showFacepile: true
+                });
+
+                const loadConfigs = async () => {
+                    try {
+                        const res = await fetch(`${getBaseUrl()}/settings/fb-configs`);
+                        if (res.ok) {
+                            const d = await res.json();
+                            if (d.success && Array.isArray(d.data) && d.data.length > 0) {
+                                configs.value = d.data;
+                                localStorage.setItem(STORAGE_KEY, JSON.stringify(d.data));
+                                return;
+                            }
+                        }
+                    } catch (e) {
+                        console.warn('向後端取得 Facebook 嵌入配置失敗，改讀取本地快取:', e);
+                    }
+
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        try {
+                            configs.value = JSON.parse(saved);
+                            return;
+                        } catch (e) { }
+                    }
+                    configs.value = [...defaultConfigs];
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(configs.value));
+                };
+
+                const getTabsString = (cfg) => {
+                    const tabs = [];
+                    if (cfg.tabTimeline) tabs.push('timeline');
+                    if (cfg.tabEvents) tabs.push('events');
+                    if (cfg.tabMessages) tabs.push('messages');
+                    return tabs.length > 0 ? tabs.join(',') : 'none';
+                };
+
+                const resetForm = () => {
+                    form.value = {
+                        id: null,
+                        key: '',
+                        embedType: 'VIDEO',
+                        title: '',
+                        pageUrl: '',
+                        allowFullScreen: true,
+                        autoplay: false,
+                        showText: false,
+                        tabTimeline: true,
+                        tabEvents: false,
+                        tabMessages: false,
+                        width: 500,
+                        height: 400,
+                        adaptContainerWidth: true,
+                        smallHeader: false,
+                        hideCover: false,
+                        showFacepile: true
+                    };
+                };
+
+                // 在 fb-manager.html 的 saveConfig 替換為以下邏輯
+                const saveConfig = async () => {
+                    if (!form.value.key || !form.value.title || !form.value.pageUrl) {
+                        return alert('請填寫完整代碼 Key、名稱與網址！');
+                    }
+
+                    isSubmitting.value = true;
+                    try {
+                        const res = await fetch(`${getBaseUrl()}/settings/fb-configs`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(form.value)
+                        });
+
+                        const d = await res.json();
+
+                        if (res.ok && d.success) {
+                            alert(d.message || 'Facebook 嵌入項目已成功寫入資料庫！');
+                            await loadConfigs();
+                            resetForm();
+                        } else {
+                            // 直接跳出後端回傳的具體錯誤原因 (如 SQL 報錯)
+                            alert('後端資料庫寫入失敗：\n' + (d.message || '未知錯誤'));
+                        }
+                    } catch (e) {
+                        console.error('後端連線發生異常:', e);
+                        alert('無法連線至後端伺服器 API，請確認 server.js 是否已啟動！\n錯誤: ' + e.message);
+                    } finally {
+                        isSubmitting.value = false;
+                    }
+                };
+                const editConfig = (cfg) => {
+                    form.value = { ...cfg };
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                };
+
+                const deleteConfig = async (key) => {
+                    if (!confirm(`確定要刪除代碼為「${key}」的配置嗎？\n(此操作將同步自資料庫移除)`)) return;
+
+                    try {
+                        const base = (typeof getBaseUrl === 'function' ? getBaseUrl() : '/api').replace(/\/+$/, '');
+                        const targetUrl = `${base}/settings/fb-configs/${encodeURIComponent(key.trim())}`;
+
+                        console.log('準備發送 DELETE 請求:', targetUrl);
+
+                        const res = await fetch(targetUrl, {
+                            method: 'DELETE',
+                            headers: {
+                                'Accept': 'application/json'
+                            }
+                        });
+
+                        // 檢查是否為 JSON 格式
+                        const contentType = res.headers.get('content-type') || '';
+                        let result;
+
+                        if (contentType.includes('application/json')) {
+                            result = await res.json();
+                        } else {
+                            // 若不是 JSON（例如回傳了 HTML 404/500 頁面），改讀純文字避免崩潰
+                            const textError = await res.text();
+                            console.error('後端回傳非 JSON 回應:', textError);
+                            alert(`請求失敗 (HTTP ${res.status})！\n後端回傳訊息：\n${textError.slice(0, 200)}`);
+                            return;
+                        }
+
+                        if (res.ok && result.success) {
+                            alert(result.message || '已成功自資料庫刪除！');
+                            if (form.value.key === key) resetForm();
+                            await loadConfigs();
+                        } else {
+                            alert('刪除失敗：' + (result.message || '資料庫操作異常'));
+                        }
+                    } catch (e) {
+                        console.error('刪除過程發生異常:', e);
+                        alert('連線失敗: ' + e.message);
+                    }
+                };
+
+                
+
+                
+
+                onMounted(() => {
+                    loadConfigs();
+                });
+
+                return {
+                    configs,
+                    form,
+                    isSubmitting,
+                    getTabsString,
+                    resetForm,
+                    saveConfig,
+                    editConfig,
+                    deleteConfig,
+                    loadConfigs
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
