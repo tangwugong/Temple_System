@@ -3,15 +3,15 @@
 const API_BASE = 'https://wukong-api.onrender.com/api';
 
 // 訪客白名單頁面
-const GUEST_ALLOWED_PAGES = ['index.html', 'history.html', 'lantern.html', 'events.html', 'login.html', 'manual.html', 'contact.html', 'quotes.html', 'activity-log.html'];
+const GUEST_ALLOWED_PAGES = ['index.html', 'history.html', 'lantern.html', 'events.html', 'login.html', 'manual.html', 'contact.html', 'quotes.html', 'activity-log.html','fb-display.html'];
 
 // 登入後各角色權限表
 const ROLE_PERMISSIONS = {
-    GUEST: ['index.html', 'history.html', 'lantern.html', 'events.html', 'manual.html', 'contact.html','quotes.html','activity-log.html'],
-    VOLUNTEER: ['index.html', 'history.html', 'events.html', 'lantern.html', 'charity.html', 'manual.html', 'contact.html', 'quotes.html', 'inquiries.html', 'activity-log.html'],
-    RITUAL: ['index.html', 'history.html', 'events.html', 'charity.html', 'manual.html', 'contact.html', 'quotes.html', 'inquiries.html', 'activity-log.html'],
-    ACCOUNTANT: ['index.html', 'history.html', 'events.html', 'finance.html', 'charity.html', 'manual.html', 'contact.html', 'quotes.html', 'inquiries.html', 'lantern-print.html', 'activity-log.html'],
-    ADMIN: ['index.html', 'history.html', 'events.html', 'lantern.html', 'finance.html', 'crm.html', 'charity.html', 'settings.html', 'manual.html', 'contact.html', 'quotes.html', 'inquiries.html', 'lantern-print.html', 'activity-log.html']
+    GUEST: ['index.html', 'history.html', 'lantern.html', 'events.html', 'manual.html', 'contact.html', 'quotes.html', 'activity-log.html',  'fb-display.html'],
+    VOLUNTEER: ['index.html', 'history.html', 'events.html', 'lantern.html', 'charity.html', 'manual.html', 'contact.html', 'quotes.html', 'inquiries.html', 'activity-log.html', 'fb-display.html'],
+    RITUAL: ['index.html', 'history.html', 'events.html', 'charity.html', 'manual.html', 'contact.html', 'quotes.html', 'inquiries.html', 'activity-log.html', 'fb-display.html'],
+    ACCOUNTANT: ['index.html', 'history.html', 'events.html', 'finance.html', 'charity.html', 'manual.html', 'contact.html', 'quotes.html', 'inquiries.html', 'lantern-print.html', 'activity-log.html', 'fb-display.html'],
+    ADMIN: ['index.html', 'history.html', 'events.html', 'lantern.html', 'finance.html', 'crm.html', 'charity.html', 'settings.html', 'manual.html', 'contact.html', 'quotes.html', 'inquiries.html', 'lantern-print.html', 'activity-log.html', 'fb-display.html','fb-manager.html']
 };
 
 const ROLE_NAMES = {
@@ -147,6 +147,7 @@ function renderGlobalNav() {
     const allNavItems = [
         { page: 'index.html', icon: '⛩️', label: '首頁大廳' },
         { page: 'history.html', icon: '📜', label: '廟宇沿革' },
+        { page: 'fb-display.html', icon: '📜', label: 'fb 動態' },
         { page: 'quotes.html', icon: '🪷', label: '智慧善語錄' },
         { page: 'events.html', icon: '📅', label: '法會活動' },
         { page: 'lantern.html', icon: '🏮', label: '點燈排位' },
@@ -155,6 +156,7 @@ function renderGlobalNav() {
         { page: 'finance.html', icon: '💰', label: '財務收支' },
         { page: 'crm.html', icon: '👤', label: '信眾家戶' },
         { page: 'settings.html', icon: '⚙️', label: '系統參數' },
+        { page: 'fb-manager.html', icon: '📜', label: 'fb 動態設定' },
         { page: 'contact.html', icon: '📞', label: '聯絡資訊' },
         { page: 'inquiries.html', icon: '💬', label: '留言管理' },
         { page: 'manual.html', icon: '📑', label: '操作手冊' }
