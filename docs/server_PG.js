@@ -2421,6 +2421,176 @@ app.post(['/api/activities', '/activities'], async (req, res) => {
         return res.status(500).json({ success: false, message: err.message });
     }
 });
+ 
+// =========================================================================
+// Facebook 嵌入參數儲存 (POST /api/settings/fb-configs)
+// =========================================================================
+app.post(['/api/settings/fb-configs', '/settings/fb-configs'], async (req, res) => {
+    try {
+        const {
+            key,
+            embedType,
+            title,
+            pageUrl,
+            allowFullScreen,
+            autoplay,
+            showText,
+            tabTimeline,
+            tabEvents,
+            tabMessages,
+            width,
+            height,
+            adaptContainerWidth,
+            smallHeader,
+            hideCover,
+            showFacepile
+        } = req.body;
+
+        if (!key || !title || !pageUrl) {
+            return res.status(400).json({ success: false, message: '請填寫完整代碼 Key、名稱與網址！' });
+        }
+
+        const queryText = `
+            INSERT INTO fb_embed_configs (
+                key, embed_type, title, page_url, 
+                allow_fullscreen, autoplay, show_text,
+                tab_timeline, tab_events, tab_messages,
+                width, height, adapt_container_width, 
+                small_header, hide_cover, show_facepile, 
+                updated_at
+            )
+            VALUES (
+                $1, $2, $3, $4, 
+                $5, $6, $7, 
+                $8, $9, $10, 
+                $11, $12, $13, 
+                $14, $15, $16, 
+                CURRENT_TIMESTAMP
+            )
+            ON CONFLICT (key) DO UPDATE SET
+                embed_type = EXCLUDED.embed_type,
+                title = EXCLUDED.title,
+                page_url = EXCLUDED.page_url,
+                allow_fullscreen = EXCLUDED.allow_fullscreen,
+                autoplay = EXCLUDED.autoplay,
+                show_text = EXCLUDED.show_text,
+                tab_timeline = EXCLUDED.tab_timeline,
+                tab_events = EXCLUDED.tab_events,
+                tab_messages = EXCLUDED.tab_messages,
+                width = EXCLUDED.width,
+                height = EXCLUDED.height,
+                adapt_container_width = EXCLUDED.adapt_container_width,
+                small_header = EXCLUDED.small_header,
+                hide_cover = EXCLUDED.hide_cover,
+                show_facepile = EXCLUDED.show_facepile,
+                updated_at = CURRENT_TIMESTAMP
+            RETURNING id;
+        `;
+
+        await pool.query(queryText, [
+            key.trim(),
+            embedType || 'PAGE',
+            title.trim(),
+            pageUrl.trim(),
+            allowFullScreen ?? true,
+            autoplay ?? false,
+            showText ?? false,
+            tabTimeline ?? true,
+            tabEvents ?? false,
+            tabMessages ?? false,
+            parseInt(width) || 500,
+            parseInt(height) || 400,
+            adaptContainerWidth ?? true,
+            smallHeader ?? false,
+            hideCover ?? false,
+            showFacepile ?? true
+        ]);
+
+        console.log(`[FB Config 儲存成功] Key: ${key}, Type: ${embedType || 'PAGE'}`);
+        return res.json({
+            success: true,
+            message: 'Facebook 嵌入配置已成功寫入資料庫！'
+        });
+    } catch (err) {
+        console.error('[API 儲存 FB 配置失敗]:', err);
+        return res.status(500).json({
+            success: false,
+            message: '資料庫寫入失敗: ' + err.message
+        });
+    }
+});
+
+// 讀取所有配置 API (確保有讀出 embedType 等新欄位)
+app.get(['/api/settings/fb-configs', '/settings/fb-configs'], async (req, res) => {
+    try {
+        const queryText = `
+            SELECT 
+                id,
+                key,
+                embed_type AS "embedType",
+                title,
+                page_url AS "pageUrl",
+                allow_fullscreen AS "allowFullScreen",
+                autoplay,
+                show_text AS "showText",
+                tab_timeline AS "tabTimeline",
+                tab_events AS "tabEvents",
+                tab_messages AS "tabMessages",
+                width,
+                height,
+                adapt_container_width AS "adaptContainerWidth",
+                small_header AS "smallHeader",
+                hide_cover AS "hideCover",
+                show_facepile AS "showFacepile",
+                is_active AS "isActive",
+                updated_at AS "updatedAt"
+            FROM fb_embed_configs
+            ORDER BY id ASC
+        `;
+        const result = await pool.query(queryText);
+        return res.json({ success: true, data: result.rows });
+    } catch (err) {
+        console.error('[API 讀取 FB 配置失敗]:', err);
+        return res.status(500).json({ success: false, message: '伺服器讀取失敗: ' + err.message });
+    }
+});
+
+// =========================================================================
+// 刪除 Facebook 嵌入配置 API (DELETE /api/settings/fb-configs/:key)
+// =========================================================================
+
+// =========================================================================
+// Facebook 配置 刪除 API (同時支援 /api/settings/... 與 /settings/...)
+// =========================================================================
+app.delete(['/api/settings/fb-configs/:key', '/settings/fb-configs/:key'], async (req, res) => {
+    try {
+        console.log(`[DELETE 請求收到] 欲刪除 Key: "${req.params.key}"`);
+        const key = decodeURIComponent(req.params.key).trim();
+        console.log(`[DELETE 請求收到] 欲刪除 Key: "${key}"`);
+
+        const result = await pool.query('DELETE FROM fb_embed_configs WHERE key = $1', [key]);
+
+        if (result.rowCount === 0) {
+            console.warn(`[刪除失敗] 資料庫查無 Key: "${key}"`);
+            return res.status(404).json({
+                success: false,
+                message: `資料庫查無代碼為「${key}」的設定項目`
+            });
+        }
+
+        console.log(`[刪除成功] 已移除 Key: "${key}"`);
+        return res.json({
+            success: true,
+            message: `配置代碼「${key}」已成功自資料庫刪除！`
+        });
+    } catch (err) {
+        console.error('[DELETE 執行異常]:', err);
+        return res.status(500).json({
+            success: false,
+            message: '資料庫刪除失敗: ' + err.message
+        });
+    }
+});
 
 // 啟動伺服器
 const PORT = process.env.PORT || 3000;
