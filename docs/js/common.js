@@ -1,7 +1,7 @@
 ﻿// public/js/common.js
 
-const API_BASE = 'https://wukong-api.onrender.com/api';
-
+//const API_BASE = 'https://wukong-api.onrender.com/api';
+const API_BASE = 'http://localhost:3000/api';
 // 訪客白名單頁面
 const GUEST_ALLOWED_PAGES = ['index.html', 'history.html', 'lantern.html', 'events.html', 'login.html', 'manual.html', 'contact.html', 'quotes.html', 'activity-log.html','fb-display.html'];
 
