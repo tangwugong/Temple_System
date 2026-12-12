@@ -1,4 +1,4 @@
-﻿require('dotenv').config();
+﻿//require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const { Pool } = require('pg');
@@ -1381,101 +1381,144 @@ app.get('/api/lanterns/categories-summary', async (req, res) => {
 
 
 
-// 核心整合：點燈下單（鎖定空位 + 動態按實際定價計算總額 + 雙向同步寫入 finance_records）
-app.post('/api/lanterns/order', async (req, res) => {
-    const { seatCodes, believerName, phone, year } = req.body;
-    const targetYear = Number(year) || new Date().getFullYear();
-
-    if (!seatCodes || !seatCodes.length || !believerName) {
-        return res.status(400).json({ success: false, message: '請指定燈位與安奉善信姓名' });
-    }
-
+// =========================================================================
+// 點燈開單與公庫日記帳寫入 (支援自訂金額修改)
+// =========================================================================
+app.post(['/api/lanterns/order', '/lanterns/order'], async (req, res) => {
     const client = await pool.connect();
     try {
-        await client.query('BEGIN');
+        await client.query('BEGIN'); // 開啟交易
+        
+        const {
+            seatCodes,      // 點燈席位代碼陣列，如 ['T-001', 'G-002']
+            believerName,   // 善信大名
+            phone,          // 電話
+            birthDate,      // 出生年月日
+            birthTime,      // 出生時辰
+            year,           // 點燈年度
+            totalFee,       // 前端修改後的總金額！
+            seatFees,        // 每盞座位的自訂金額對應表，如 { 'T-001': 500, 'G-002': 800 }
+            handledBy
+        } = req.body;
 
-        let calculatedTotal = 0;
+        console.error(`[點燈寫入準備] 席位: ${seatCodes}, 欲寫入金額: ${seatFees}`);
 
-        // 1. 鎖定並檢查燈位，同時累積各燈位實際設定金額
-        for (const code of seatCodes) {
-            const checkRes = await client.query(`
-                SELECT seat_code, fee::float AS fee FROM lantern_seat 
-                WHERE lantern_year = $1 AND seat_code = $2 AND status = 'OCCUPIED'
-                FOR UPDATE
-            `, [targetYear, code]);
-
-            if (checkRes.rows.length > 0) {
-                throw new Error(`燈位【${code}】在 ${targetYear} 年度已被安奉！`);
-            }
-
-            // 讀取該燈位目前的金額
-            const seatInfoRes = await client.query(`
-                SELECT fee::float AS fee FROM lantern_seat 
-                WHERE lantern_year = $1 AND seat_code = $2
-            `, [targetYear, code]);
-
-            const seatFee = seatInfoRes.rows.length > 0 ? Number(seatInfoRes.rows[0].fee) : 600;
-            calculatedTotal += seatFee;
+        if (!seatCodes || seatCodes.length === 0 || !believerName) {
+            await client.query('ROLLBACK');
+            return res.status(400).json({ success: false, message: '請提供完整的燈位與善信大名！' });
         }
 
-        // 2. 更新燈位為已安奉 OCCUPIED
+        const orderYear = parseInt(year) || new Date().getFullYear();
+        const recordNo = `REC-${year}-${Date.now().toString().slice(-4)}`; // 產生流水號收據
+         
+
+        // 1. 逐一更新每個燈位的狀態與「自訂緣金金額」
         for (const code of seatCodes) {
-            await client.query(`
-                UPDATE lantern_seat 
-                SET status = 'OCCUPIED', assigned_believer_name = $1, phone = $2
-                WHERE lantern_year = $3 AND seat_code = $4
-            `, [believerName.trim(), phone ? phone.trim() : '', targetYear, code]);
+            // 優先取得前端該燈位的自訂金額，若無則採用 totalFee 平均或預設 600
+            const customFee = (seatFees && seatFees[code] !== undefined)
+                ? Number(seatFees[code])
+                : (totalFee ? Math.round(Number(totalFee) / seatCodes.length) : 600);
+
+            console.log(`[點燈寫入準備] 席位: ${code}, 欲寫入金額: ${totalFee}`);
+
+            // 直接依 seat_code 更新，避免因年度欄位 null 或型態不合導致比對失敗
+            const updateRes = await client.query(`
+                    UPDATE lantern_seat
+                    SET 
+                        status = 'OCCUPIED',
+                        assigned_believer_name = $1,
+                        phone = $2,
+                        birth_date = $3,
+                        birth_time = $4,
+                        fee = $5,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE seat_code = $6
+                `, [believerName, phone || '', birthDate || null, birthTime || '吉時', totalFee, code]);
+
+                        console.log(`[席位更新結果] 席位: ${code}, 影響筆數(rowCount): ${updateRes.rowCount}`);
+                        if (updateRes.rowCount === 0) {
+                            console.warn(`⚠️ 警告：資料庫找不到席位代碼為 ${code} 的資料！`);
+                        }
+             
         }
 
-        const recordNo = `REC-${targetYear}-${Date.now().toString().slice(-4)}`;
+        // 2. 寫入公庫收支日記帳 (finance_records)
+        // 計算總結算金額
+        const totalAmount = Number(totalFee) || seatCodes.length * 600;
+        
         const today = new Date().toISOString().split('T')[0];
-        const memoStr = `安奉 ${targetYear} 年度點燈共 ${seatCodes.length} 盞 [${seatCodes.join(', ')}]`;
+        const codesArray = Array.isArray(seatCodes)
+                ? seatCodes
+                : (seatCodes ? String(seatCodes).split(',').map(s => s.trim()).filter(Boolean) : []);
 
-        // 3. 寫入傳統日記帳表 (finance_ledger)
+        const memo = `辦理 ${year} 年度點燈安奉共 ${codesArray.length} 盞，燈位: ${codesArray.join(', ')}`;
+       
         await client.query(`
             INSERT INTO finance_ledger (record_no, entry_date, entry_type, category, amount, party_name, phone, title, memo)
             VALUES ($1, $2, 'INCOME', '光明太歲燈緣金', $3, $4, $5, $6, $7)
         `, [
             recordNo,
             today,
-            calculatedTotal,
-            believerName.trim(),
-            phone ? phone.trim() : '',
-            `辦理 ${targetYear} 年度點燈安奉共 ${seatCodes.length} 盞`,
-            memoStr
+            totalAmount,
+            believerName,
+            phone || '',
+            memo,
+            memo
         ]);
 
-        // 4. 【關鍵修復】同步寫入公庫財務清冊表 (finance_records)，讓 finance.html 查得到！
-        await client.query(`
+        //await client.query('COMMIT');
+        //res.json({ success: true, message: '安奉登記成功', recordNo });
+
+         
+
+        const insertFinanceSql = `
             INSERT INTO finance_records (
-                tx_no, tx_type, category, amount, payment_method,
-                source_module, source_ref_id, payer_name, receipt_no,
-                handled_by, memo, tx_date, created_at
-            ) VALUES (
-                $1, 'INCOME', '光明太歲燈緣金', $2, 'CASH',
-                'LANTERN', $3, $4, $5,
-                '臨櫃值班', $6, $7, CURRENT_TIMESTAMP
+                tx_no,
+                tx_type,
+                category,
+                amount,
+                payment_method,
+                source_module,
+                source_ref_id,
+                payer_name,
+                receipt_no,
+                handled_by,
+                memo,
+                tx_date,
+                created_at
             )
-        `, [
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,CURRENT_DATE, CURRENT_TIMESTAMP) 
+        `;
+
+         
+        await client.query(insertFinanceSql, [
             recordNo,
-            calculatedTotal,
-            targetYear.toString(),
-            believerName.trim(),
+            'INCOME', 
+            '光明太歲燈緣金',
+            totalAmount, // 關鍵：將前端修改後的總金額寫入財務帳
+            'CASH',
+            'LANTERN',
+            year,
+            believerName,
             recordNo,
-            memoStr,
-            today
+            handledBy,
+            memo
+            
         ]);
 
-        await client.query('COMMIT');
-        res.json({
+        await client.query('COMMIT'); // 交易提交成功
+
+        console.log(`[點燈成功] 善信: ${believerName}, 收據號: ${recordNo}, 總額: NT$ ${totalAmount}`);
+        return res.json({
             success: true,
-            message: '安奉登記成功！款項已同步開立公庫收據。',
-            recordNo,
-            totalAmount: calculatedTotal
+            recordNo: recordNo,
+            message: '點燈安奉成功，金額已更新並寫入資料庫！'
         });
+        
     } catch (err) {
         await client.query('ROLLBACK');
-        res.status(400).json({ success: false, message: err.message });
+        console.error('[點燈開單失敗]:', err);
+        return res.status(500).json({ success: false, message: '資料庫寫入失敗: ' + err.message });
     } finally {
         client.release();
     }
