@@ -48,7 +48,7 @@
                             {{ yr }}年
                         </button>
                     </div>
-                    <!-- 在 lantern.html 頂部加入此按鈕 -->
+                    <!-- 批次列印燈貼按鈕 -->
                     <a href="lantern-print.html"
                        class="px-3.5 py-1.5 bg-red-800 hover:bg-red-900 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm">
                         <span>🖨️</span> 批次列印燈貼
@@ -211,7 +211,7 @@
                 </div>
             </div>
 
-            <!-- 【B】若為已登入執事：臨櫃選位、CRM 查找、八字輸入與太歲試算面板 -->
+            <!-- 【B】若為已登入執事：臨櫃選位、CRM 查找、八字輸入與可自訂費用細項面板 -->
             <div v-else class="bg-white p-6 rounded-2xl border border-amber-200 shadow-sm space-y-4 flex flex-col justify-between h-fit sticky top-20">
                 <div class="space-y-4">
                     <div class="border-b pb-2">
@@ -280,7 +280,7 @@
                         </div>
                     </div>
 
-                    <!-- 【核心功能】生辰八字（出生日期與時辰）輸入 -->
+                    <!-- 生辰八字（出生日期與時辰）輸入 -->
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                         <div class="sm:col-span-2">
                             <label class="block font-bold text-gray-700 mb-1">
@@ -310,7 +310,7 @@
                         </div>
                     </div>
 
-                    <!-- 【核心功能】即時犯太歲運勢檢測卡片 -->
+                    <!-- 即時犯太歲運勢檢測卡片 -->
                     <div v-if="taiSuiResult"
                          class="p-3.5 rounded-xl border text-xs space-y-1.5 transition-all shadow-sm"
                          :class="taiSuiResult.isClash ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50/70 border-emerald-200'">
@@ -352,25 +352,57 @@
                         </div>
                     </div>
 
-                    <!-- 費用細項與小計清單 -->
-                    <div class="p-4 bg-amber-50/80 rounded-2xl border border-amber-200 text-xs space-y-2">
-                        <div class="flex justify-between font-bold text-amber-950 border-b border-amber-200/80 pb-1.5">
-                            <span>點燈項目費用細項</span>
-                            <span class="font-mono">小計 (NT$)</span>
-                        </div>
-
-                        <!-- 各類別費用拆解明細 -->
-                        <div v-if="feeBreakdown.length > 0" class="space-y-1.5">
-                            <div v-for="item in feeBreakdown" :key="item.typeCode" class="flex justify-between items-center text-slate-700">
-                                <div>
-                                    <span class="font-bold">{{ item.typeName }}</span>
-                                    <span class="text-[11px] text-slate-500 font-mono"> (NT$ {{ item.unitFee }} × {{ item.count }} 盞)</span>
-                                </div>
-                                <span class="font-mono font-bold text-slate-900">NT$ {{ item.subtotal.toLocaleString() }}</span>
+                    <!-- 費用細項與小計清單 (支援人工自訂單價) -->
+                    <div class="p-4 bg-amber-50/80 rounded-2xl border border-amber-200 text-xs space-y-2.5">
+                        <div class="flex justify-between items-center font-bold text-amber-950 border-b border-amber-200/80 pb-1.5">
+                            <span class="flex items-center gap-1">
+                                <span>🪙</span> 點燈項目費用細項
+                                <span class="text-[10px] text-amber-700 bg-amber-100 px-1.5 py-0.2 rounded font-normal">可手動調整</span>
+                            </span>
+                            <div class="flex items-center gap-2">
+                                <button v-if="hasCustomFees"
+                                        @click="resetAllFees"
+                                        type="button"
+                                        class="text-[10px] text-blue-700 hover:underline font-normal">
+                                    重設預設緣金
+                                </button>
+                                <span class="font-mono">小計 (NT$)</span>
                             </div>
                         </div>
-                        <div v-else class="text-gray-400 text-center py-1 text-[11px]">
-                            尚無選定之點燈項目
+
+                        <!-- 各類別費用拆解明細 (支援手動輸入單價) -->
+                        <div v-if="feeBreakdown.length > 0" class="space-y-2">
+                            <div v-for="item in feeBreakdown" :key="item.typeCode"
+                                 class="flex justify-between items-center text-slate-700 bg-white/70 p-2 rounded-xl border border-amber-100">
+                                <div class="space-y-1">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="font-bold text-slate-900">{{ item.typeName }}</span>
+                                        <span class="text-[10px] font-mono bg-amber-100 text-amber-900 px-1.5 py-0.2 rounded font-bold">
+                                            {{ item.count }} 盞
+                                        </span>
+                                    </div>
+                                    <div class="flex items-center gap-1 text-[11px] text-slate-500">
+                                        <span>單盞緣金 NT$:</span>
+                                        <input type="number"
+                                               min="0"
+                                               step="50"
+                                               :value="item.unitFee"
+                                               @input="updateCategoryFee(item.typeCode, $event.target.value)"
+                                               class="w-20 px-2 py-0.5 border border-amber-300 rounded-lg text-right font-mono font-bold text-red-700 bg-white outline-none focus:ring-1 focus:ring-amber-500" />
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <span class="font-mono font-black text-slate-900 text-sm">
+                                        NT$ {{ item.subtotal.toLocaleString() }}
+                                    </span>
+                                    <p v-if="item.isCustom" class="text-[9px] text-amber-800 font-medium">
+                                        (已自訂金額)
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-else class="text-gray-400 text-center py-2 text-[11px]">
+                            尚未在左側點選空位
                         </div>
 
                         <!-- 總額結算 -->
@@ -378,7 +410,7 @@
                             <span>應繳納緣金總計：</span>
                             <span class="text-red-700 font-mono text-base font-black">NT$ {{ totalFee.toLocaleString() }}</span>
                         </div>
-                        <p class="text-[10px] text-gray-500 font-mono mt-1">※ 結算後款項將同步登入公庫收支日記帳並開立正式入帳收據字號。</p>
+                        <p class="text-[10px] text-gray-500 font-mono mt-0.5">※ 調整後金額將直接開立收據，並同步登入公庫收支日記帳。</p>
                     </div>
                 </div>
 
@@ -528,6 +560,9 @@
                 const categorySummaries = ref([]);
                 const currentCategory = ref('T');
 
+                // 執事自訂/修改各燈種單價字典：{ [typeCode]: customFee }
+                const customCategoryFees = ref({});
+
                 // 表單綁定：包含姓名、電話、出生年月日與出生時辰
                 const posForm = ref({
                     name: '',
@@ -661,6 +696,7 @@
                 const changeYear = async (yr) => {
                     selectedYear.value = yr;
                     allSeats.value = [];
+                    customCategoryFees.value = {};
                     await Promise.all([
                         loadCategoriesSummary(yr),
                         loadSeatsByYear(yr)
@@ -718,6 +754,36 @@
 
                 const selectedSeats = computed(() => allSeats.value.filter(s => s.status === 'LOCKED'));
 
+        
+
+                // 1. 人工修改單價觸發
+                const updateCategoryFee = (typeCode, val) => {
+                    const num = Math.max(0, parseInt(val, 10) || 0);
+                    customCategoryFees.value = {
+                        ...customCategoryFees.value,
+                        [typeCode]: num
+                    };
+                    // 同步更新當前被選座位的 fee 屬性
+                    selectedSeats.value.forEach(s => {
+                        if (s.code.startsWith(`${typeCode}-`)) {
+                            s.fee = num;
+                        }
+                    });
+                };
+
+                // 2. 一鍵重設回預設緣金
+                const resetAllFees = () => {
+                    customCategoryFees.value = {};
+                    selectedSeats.value.forEach(s => {
+                        const typeCode = s.code.split('-')[0];
+                        const cat = categorySummaries.value.find(c => c.type_code === typeCode);
+                        s.fee = cat ? Number(cat.default_fee) : 600;
+                    });
+                };
+
+                const hasCustomFees = computed(() => Object.keys(customCategoryFees.value).length > 0);
+
+                // 3. 即時拆解費用明細 (優先取人工自訂金額)
                 const feeBreakdown = computed(() => {
                     if (selectedSeats.value.length === 0) return [];
                     const breakdownMap = {};
@@ -726,13 +792,19 @@
                         const typeCode = seat.code.split('-')[0];
                         const cat = categorySummaries.value.find(c => c.type_code === typeCode);
                         const typeName = cat ? cat.type_name : '點燈項目';
-                        const unitFee = seat.fee || (cat ? Number(cat.default_fee) : 600);
+
+                        // 優先讀取執事人員手動輸入之自訂單價
+                        const isCustom = customCategoryFees.value[typeCode] !== undefined;
+                        const unitFee = isCustom
+                            ? customCategoryFees.value[typeCode]
+                            : (seat.fee || (cat ? Number(cat.default_fee) : 600));
 
                         if (!breakdownMap[typeCode]) {
                             breakdownMap[typeCode] = {
                                 typeCode,
                                 typeName,
                                 unitFee,
+                                isCustom,
                                 count: 0,
                                 subtotal: 0
                             };
@@ -744,9 +816,77 @@
                     return Object.values(breakdownMap);
                 });
 
+                // 4. 動態加總總額
                 const totalFee = computed(() => {
-                    return selectedSeats.value.reduce((sum, s) => sum + (s.fee || 600), 0);
+                    return feeBreakdown.value.reduce((sum, item) => sum + item.subtotal, 0);
                 });
+
+                // 5. 送出訂單 (傳遞 seatFees 字典與 totalFee)
+                const submitOrder = async () => {
+                    const handledBy = getCurrentUser().realName;
+                    
+                    if (isGuest.value) return alert('訪客無法執行開單作業！');
+                    if (!posForm.value.name) return alert('請填寫安奉善信姓名');
+                    if (selectedSeats.value.length === 0) return alert('請先點選欲安奉之燈位！');
+
+                    const codes = selectedSeats.value.map(s => s.code);
+                    const currentTotal = totalFee.value;
+                    const applicantName = posForm.value.name;
+
+                    // 建立每盞座位確切金額對照
+                    const seatFeeMap = {};
+                    selectedSeats.value.forEach(s => {
+                        const typeCode = s.code.split('-')[0];
+                        const unit = customCategoryFees.value[typeCode] !== undefined
+                            ? customCategoryFees.value[typeCode]
+                            : (s.fee || 600);
+                        seatFeeMap[s.code] = unit;
+                    });
+
+                    try {
+                        const res = await fetch(`${getBaseUrl()}/lanterns/order`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                seatCodes: codes,
+                                believerName: applicantName,
+                                phone: posForm.value.phone,
+                                birthDate: posForm.value.birthDate,
+                                birthTime: posForm.value.birthTime,
+                                year: selectedYear.value,
+                                totalFee: currentTotal,     // 總金額 (已手動調整)
+                                seatFees: seatFeeMap ,       // 各席位金額清冊
+                                handledBy
+                            })
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                            orderResult.value = {
+                                recordNo: data.recordNo,
+                                name: applicantName,
+                                birthDate: posForm.value.birthDate,
+                                birthTime: posForm.value.birthTime,
+                                count: codes.length,
+                                totalFee: currentTotal
+                            };
+                            showSuccessModal.value = true;
+
+                            posForm.value = { name: '', phone: '', birthDate: '', birthTime: '吉時' };
+                            selectedBelieverTag.value = '';
+                            customCategoryFees.value = {};
+
+                            await Promise.all([
+                                loadCategoriesSummary(selectedYear.value),
+                                loadSeatsByYear(selectedYear.value)
+                            ]);
+                        } else {
+                            alert(`安奉失敗：${data.message}`);
+                        }
+                    } catch (e) {
+                        console.error('安奉失敗', e);
+                        alert(e.message);
+                    }
+                };
 
                 const searchSuggestions = computed(() => {
                     if (!searchKeyword.value.trim()) return [];
@@ -777,6 +917,7 @@
 
                 const clearSelectedSeats = () => {
                     selectedSeats.value.forEach(s => s.status = 'AVAILABLE');
+                    customCategoryFees.value = {};
                 };
 
                 const handleSeatClick = (seat) => {
@@ -793,56 +934,15 @@
                         return;
                     }
 
-                    if (seat.status === 'AVAILABLE') seat.status = 'LOCKED';
-                    else if (seat.status === 'LOCKED') seat.status = 'AVAILABLE';
-                };
-
-                const submitOrder = async () => {
-                    if (isGuest.value) return alert('訪客無法執行開單作業！');
-                    if (!posForm.value.name) return alert('請填寫安奉善信姓名');
-                    if (selectedSeats.value.length === 0) return alert('請先點選欲安奉之燈位！');
-
-                    const codes = selectedSeats.value.map(s => s.code);
-                    const currentTotal = totalFee.value;
-                    const applicantName = posForm.value.name;
-
-                    try {
-                        const res = await fetch(`${getBaseUrl()}/lanterns/order`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                seatCodes: codes,
-                                believerName: applicantName,
-                                phone: posForm.value.phone,
-                                birthDate: posForm.value.birthDate,
-                                birthTime: posForm.value.birthTime,
-                                year: selectedYear.value
-                            })
-                        });
-                        const data = await res.json();
-                        if (data.success) {
-                            orderResult.value = {
-                                recordNo: data.recordNo,
-                                name: applicantName,
-                                birthDate: posForm.value.birthDate,
-                                birthTime: posForm.value.birthTime,
-                                count: codes.length,
-                                totalFee: currentTotal
-                            };
-                            showSuccessModal.value = true;
-
-                            posForm.value = { name: '', phone: '', birthDate: '', birthTime: '吉時' };
-                            selectedBelieverTag.value = '';
-
-                            await Promise.all([
-                                loadCategoriesSummary(selectedYear.value),
-                                loadSeatsByYear(selectedYear.value)
-                            ]);
-                        } else {
-                            alert(`安奉失敗：${data.message}`);
+                    if (seat.status === 'AVAILABLE') {
+                        const typeCode = seat.code.split('-')[0];
+                        // 若已有自訂單價則繼承
+                        if (customCategoryFees.value[typeCode] !== undefined) {
+                            seat.fee = customCategoryFees.value[typeCode];
                         }
-                    } catch (e) {
-                        alert('連線伺服器異常');
+                        seat.status = 'LOCKED';
+                    } else if (seat.status === 'LOCKED') {
+                        seat.status = 'AVAILABLE';
                     }
                 };
 
@@ -866,6 +966,10 @@
                     selectedCategoryInfo,
                     currentCategorySeats,
                     selectedSeats,
+                    customCategoryFees,
+                    updateCategoryFee,
+                    resetAllFees,
+                    hasCustomFees,
                     feeBreakdown,
                     totalFee,
                     posForm,

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Facebook 影音與社群內容列表 - 五公祖師巖</title>
+    <script src="common.js"></script>
     <!-- 引入 CDN 資源 (Tailwind CSS 與 Vue 3) -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
@@ -18,42 +19,22 @@
 
         /* 播放器容器樣式，自適應且置中 */
         .fb-display-box {
-            width: 100% !important;
             display: flex;
             justify-content: center;
+            align-items: center;
+            margin: 0 auto;
+            transition: width 0.2s ease, height 0.2s ease;
         }
 
-            .fb-display-box .fb-video,
-            .fb-display-box .fb-page,
-            .fb-display-box iframe {
-                width: 100% !important;
-                max-width: 100% !important;
-            }
+        .fb-display-box iframe {
+            display: block;
+            border-radius: 0.75rem;
+            background-color: #000;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25);
+        }
     </style>
 </head>
 <body class="bg-[#FDFBF7] text-slate-800 font-sans min-h-screen selection:bg-amber-800 selection:text-white">
-
-    <!-- Meta Facebook JavaScript SDK -->
-    <div id="fb-root"></div>
-    <script>
-        window.fbAsyncInit = function () {
-            FB.init({
-                xfbml: true,
-                version: 'v20.0'
-            });
-            window.__fbSdkReady = true;
-            if (window.__triggerFbParse) {
-                window.__triggerFbParse();
-            }
-        };
-        (function (d, s, id) {
-            var js, fjs = d.getElementsByTagName(s)[0];
-            if (d.getElementById(id)) return;
-            js = d.createElement(s); js.id = id;
-            js.src = "https://connect.facebook.net/zh_TW/sdk.js";
-            fjs.parentNode.insertBefore(js, fjs);
-        }(document, 'script', 'facebook-jssdk'));
-    </script>
 
     <div id="app" v-cloak class="max-w-7xl mx-auto px-4 py-6 sm:py-8 space-y-6">
 
@@ -67,7 +48,7 @@
                     Facebook 影音動態專區
                 </h1>
                 <p class="text-xs sm:text-sm text-amber-100/80 max-w-2xl leading-relaxed">
-                    本頁面以列表方式呈現所有配置之 Facebook 影片與粉專動態。點選清單項目即可啟動專屬燈箱播放器進行觀看。
+                    本頁面以列表方式呈現所有配置之 Facebook 影片與粉專動態。點選清單項目即可啟動自適應燈箱播放器進行觀看。
                 </p>
             </div>
 
@@ -75,9 +56,11 @@
                 <a href="index.html" class="px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl border border-white/20 backdrop-blur-sm transition-all flex items-center gap-1.5">
                     <span>🏠</span> 返回大廳
                 </a>
-                <a href="fb-manager.html" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl shadow transition-all flex items-center gap-1.5">
+                <a v-if="canManageFb" href="fb-manager.html" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl shadow transition-all flex items-center gap-1.5">
                     <span>⚙️</span> 管理 Table
                 </a>
+
+              
             </div>
         </div>
 
@@ -115,24 +98,28 @@
 
                 <!-- 卡片上方：視覺預覽縮圖 / 播放圖示 -->
                 <div class="relative aspect-video bg-gradient-to-br from-stone-900 via-amber-950 to-stone-900 flex items-center justify-center overflow-hidden">
-                    <!-- 背景微光裝飾 -->
                     <div class="absolute inset-0 bg-black/40 group-hover:bg-black/20 transition-all"></div>
 
                     <!-- 居中播放按鈕 -->
-                    <div class="relative z-10 w-14 h-14 rounded-full bg-white/20 border-2 border-white/60 flex items-center justify-center text-white backdrop-blur-sm group-hover:scale-115 group-hover:bg-amber-600 group-hover:border-amber-400 transition-all duration-300 shadow-lg">
+                    <div class="relative z-10 w-14 h-14 rounded-full bg-white/20 border-2 border-white/60 flex items-center justify-center text-white backdrop-blur-sm group-hover:scale-110 group-hover:bg-amber-600 group-hover:border-amber-400 transition-all duration-300 shadow-lg">
                         <span class="text-xl ml-1" v-if="item.embedType === 'VIDEO'">▶</span>
                         <span class="text-xl" v-else>📄</span>
                     </div>
 
                     <!-- 標籤類型 (左上角) -->
-                    <div class="absolute top-3 left-3 z-10">
+                    <div class="absolute top-3 left-3 z-10 flex items-center gap-1.5">
                         <span v-if="item.embedType === 'VIDEO'"
                               class="px-2.5 py-1 rounded-full bg-rose-600/90 text-white font-bold text-[10px] tracking-wide shadow flex items-center gap-1">
-                            <span>🎥</span> 影音 / 直播
+                            <span>🎥</span> {{ detectVideoOrientation(item) === 'PORTRAIT' ? '直式短片 / Reels' : '影音 / 直播' }}
                         </span>
                         <span v-else
                               class="px-2.5 py-1 rounded-full bg-blue-600/90 text-white font-bold text-[10px] tracking-wide shadow flex items-center gap-1">
                             <span>📄</span> 粉絲專頁
+                        </span>
+
+                        <span v-if="isShareShortUrl(item.pageUrl)"
+                              class="px-2 py-1 rounded-full bg-amber-500 text-stone-950 font-bold text-[10px] shadow">
+                            短網址
                         </span>
                     </div>
 
@@ -184,29 +171,45 @@
             </div>
         </div>
 
-        <!-- 點選時彈出之專屬播放器 Modal (Lightbox Player) -->
+        <!-- 點選時彈出之自適應播放器 Modal (Lightbox Player) -->
         <div v-if="activeItem"
              @click="closePlayer"
-             class="fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-3 sm:p-6 backdrop-blur-sm animate-in fade-in duration-200">
+             class="fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-2 sm:p-5 backdrop-blur-sm">
 
-            <div class="bg-white border-2 border-amber-400/80 rounded-3xl shadow-2xl max-w-3xl w-full overflow-hidden flex flex-col max-h-[92vh]"
+            <!-- 外層視窗依內容寬度自動貼合 (w-fit max-w-[96vw]) -->
+            <div class="bg-white border-2 border-amber-400/80 rounded-3xl shadow-2xl w-fit max-w-[96vw] overflow-hidden flex flex-col max-h-[95vh] transition-all duration-200"
                  @click.stop>
 
                 <!-- Modal 標題列 -->
-                <div class="bg-gradient-to-r from-amber-950 to-stone-900 px-6 py-4 text-white flex justify-between items-center gap-3">
-                    <div class="flex items-center gap-2.5 truncate">
-                        <span class="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs"
+                <div class="bg-gradient-to-r from-amber-950 to-stone-900 px-4 sm:px-6 py-3.5 text-white flex justify-between items-center gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0"
                               :class="activeItem.embedType === 'VIDEO' ? 'bg-rose-600' : 'bg-blue-600'">
                             {{ activeItem.embedType === 'VIDEO' ? '▶' : 'f' }}
                         </span>
-                        <h3 class="font-bold text-sm truncate text-amber-100 font-serif">
+                        <h3 class="font-bold text-sm truncate text-amber-100 font-serif max-w-[45vw] sm:max-w-md">
                             {{ activeItem.title }}
                         </h3>
                     </div>
 
-                    <div class="flex items-center gap-3 shrink-0">
+                    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                        <!-- 比例快速切換按鈕（僅影片模式顯示，方便切換橫式 16:9 / 直式 9:16） -->
+                        <div v-if="activeItem.embedType === 'VIDEO' && !isShareShortUrl(activeItem.pageUrl)"
+                             class="hidden sm:flex items-center bg-white/10 rounded-lg p-0.5 text-[11px] border border-white/15">
+                            <button @click="aspectOverride = 'LANDSCAPE'"
+                                    :class="effectiveOrientation === 'LANDSCAPE' ? 'bg-amber-500 text-stone-950 font-bold' : 'text-amber-100 hover:text-white'"
+                                    class="px-2 py-0.5 rounded-md transition-colors">
+                                橫式 16:9
+                            </button>
+                            <button @click="aspectOverride = 'PORTRAIT'"
+                                    :class="effectiveOrientation === 'PORTRAIT' ? 'bg-amber-500 text-stone-950 font-bold' : 'text-amber-100 hover:text-white'"
+                                    class="px-2 py-0.5 rounded-md transition-colors">
+                                直式 9:16
+                            </button>
+                        </div>
+
                         <a :href="activeItem.pageUrl" target="_blank" rel="noopener noreferrer"
-                           class="text-xs text-amber-300 hover:text-white underline font-bold">
+                           class="text-xs text-amber-300 hover:text-white underline font-bold whitespace-nowrap">
                             於 FB 開啟 ➔
                         </a>
                         <button @click="closePlayer"
@@ -216,60 +219,80 @@
                     </div>
                 </div>
 
-                <!-- Modal 播放主體 (真正掛載 Facebook Embed 元件之處) -->
-                <div class="p-4 sm:p-6 overflow-y-auto flex-1 flex flex-col items-center justify-center bg-slate-50 min-h-[380px]">
+                <!-- Modal 播放主體 -->
+                <div class="p-3 sm:p-5 overflow-y-auto flex-1 flex flex-col items-center justify-center bg-slate-900">
 
-                    <div :key="activeItem.key + '_' + activeItem.embedType"
-                         class="fb-display-box w-full"
-                         :style="{ maxWidth: `${activeItem.width || 500}px` }">
-
-                        <!-- 情況 A: Facebook Embed Video 影片播放器 (自動播放) -->
-                        <div v-if="activeItem.embedType === 'VIDEO'"
-                             class="fb-video"
-                             :data-href="activeItem.pageUrl"
-                             :data-width="activeItem.width || 500"
-                             :data-allowfullscreen="activeItem.allowFullScreen !== false"
-                             :data-autoplay="false"
-                             :data-show-text="activeItem.showText === true">
-                            <blockquote :cite="activeItem.pageUrl" class="fb-xfbml-parse-ignore">
-                                <div class="text-center py-20 text-slate-400 text-xs space-y-2">
-                                    <p class="text-sm font-bold text-slate-700">正在讀取 Facebook 影音內容...</p>
-                                    <a :href="activeItem.pageUrl" target="_blank" class="inline-block px-4 py-2 bg-rose-600 text-white rounded-xl font-bold hover:bg-rose-700 mt-2 shadow">
-                                        前往 Facebook 觀看影片 ➔
-                                    </a>
-                                </div>
-                            </blockquote>
+                    <!-- 防呆：若仍為 /share/ 短網址 -->
+                    <div v-if="isShareShortUrl(activeItem.pageUrl)"
+                         class="w-full max-w-md bg-amber-50 border border-amber-300 rounded-2xl p-6 text-center space-y-3 shadow-sm">
+                        <p class="text-sm font-bold text-amber-950">⚠️ 此連結為 Facebook 分享短網址 (/share/)</p>
+                        <p class="text-xs text-amber-800 leading-relaxed">
+                            Meta 官方播放器不支援直接內嵌未轉址的 <code>/share/</code> 短網址。<br>
+                            請於後台重新儲存以自動轉換，或直接點擊下方按鈕前往 Facebook 觀看。
+                        </p>
+                        <div class="pt-2">
+                            <a :href="activeItem.pageUrl" target="_blank" rel="noopener noreferrer"
+                               class="inline-block px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow transition-all">
+                                前往 Facebook 觀看影片 ➔
+                            </a>
                         </div>
+                    </div>
 
-                        <!-- 情況 B: Facebook Page Plugin 粉絲專頁外掛 -->
-                        <div v-else
-                             class="fb-page"
-                             :data-href="activeItem.pageUrl"
-                             :data-tabs="computedModalTabs"
-                             :data-width="activeItem.width || 500"
-                             :data-height="activeItem.height || 600"
-                             :data-small-header="activeItem.smallHeader"
-                             :data-adapt-container-width="activeItem.adaptContainerWidth !== false"
-                             :data-hide-cover="activeItem.hideCover"
-                             :data-show-facepile="activeItem.showFacepile">
-                            <blockquote :cite="activeItem.pageUrl" class="fb-xfbml-parse-ignore">
-                                <div class="text-center py-20 text-slate-400 text-xs space-y-2">
-                                    <p class="text-sm font-bold text-slate-700">正在讀取 Facebook 專頁動態...</p>
-                                    <a :href="activeItem.pageUrl" target="_blank" class="inline-block px-4 py-2 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 mt-2 shadow">
-                                        前往 Facebook 粉絲專頁 ➔
-                                    </a>
-                                </div>
-                            </blockquote>
-                        </div>
+                    <!-- 情況 A: Facebook Video Plugin 自適應大小 iframe 播放器 -->
+                    <div v-else-if="activeItem.embedType === 'VIDEO'"
+                         class="fb-display-box"
+                         :style="{ width: `${computedPlayerBox.width}px`, height: `${computedPlayerBox.height}px` }">
+                        <iframe
+                            :key="`${activeItem.key}_video_${effectiveOrientation}`"
+                            :src="buildVideoEmbedSrc(activeItem, computedPlayerBox.width)"
+                            :width="computedPlayerBox.width"
+                            :height="computedPlayerBox.height"
+                            style="border:none;overflow:hidden"
+                            scrolling="no"
+                            frameborder="0"
+                            allowfullscreen="true"
+                            allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share">
+                        </iframe>
+                    </div>
 
+                    <!-- 情況 B: Facebook Page Plugin 自適應大小 iframe 外掛 -->
+                    <div v-else
+                         class="fb-display-box"
+                         :style="{ width: `${computedPlayerBox.width}px`, height: `${computedPlayerBox.height}px` }">
+                        <iframe
+                            :key="`${activeItem.key}_page`"
+                            :src="buildPageEmbedSrc(activeItem, computedPlayerBox.width, computedPlayerBox.height)"
+                            :width="computedPlayerBox.width"
+                            :height="computedPlayerBox.height"
+                            style="border:none;overflow:hidden"
+                            scrolling="no"
+                            frameborder="0"
+                            allowfullscreen="true"
+                            allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share">
+                        </iframe>
                     </div>
 
                 </div>
 
-                <!-- Modal 底欄說明 -->
-                <div class="px-6 py-3 bg-white border-t border-slate-200 flex flex-wrap justify-between items-center text-[11px] text-slate-400 font-mono">
+                <!-- Modal 底欄說明 (手機版亦提供比例切換) -->
+                <div class="px-4 sm:px-6 py-2.5 bg-white border-t border-slate-200 flex flex-wrap justify-between items-center gap-2 text-[11px] text-slate-500 font-mono">
                     <span>代碼：{{ activeItem.key }}</span>
-                    <span>規格：{{ activeItem.width || 500 }}px</span>
+
+                    <div v-if="activeItem.embedType === 'VIDEO' && !isShareShortUrl(activeItem.pageUrl)"
+                         class="flex sm:hidden items-center gap-1">
+                        <button @click="aspectOverride = 'LANDSCAPE'"
+                                :class="effectiveOrientation === 'LANDSCAPE' ? 'bg-amber-800 text-white font-bold' : 'bg-slate-100 text-slate-700'"
+                                class="px-2 py-0.5 rounded">
+                            橫式 16:9
+                        </button>
+                        <button @click="aspectOverride = 'PORTRAIT'"
+                                :class="effectiveOrientation === 'PORTRAIT' ? 'bg-amber-800 text-white font-bold' : 'bg-slate-100 text-slate-700'"
+                                class="px-2 py-0.5 rounded">
+                            直式 9:16
+                        </button>
+                    </div>
+
+                    <span>視窗自適應：{{ computedPlayerBox.width }}px × {{ computedPlayerBox.height }}px</span>
                 </div>
 
             </div>
@@ -284,7 +307,7 @@
     </div>
 
     <script>
-        const { createApp, ref, computed, nextTick, onMounted } = Vue;
+        const { createApp, ref, computed, onMounted, onUnmounted } = Vue;
 
         createApp({
             setup() {
@@ -292,14 +315,26 @@
                     let base = (typeof getApiBase === 'function') ? getApiBase() : ((typeof API_BASE !== 'undefined') ? API_BASE : '/api');
                     return base.replace(/\/+$/, '');
                 };
+                
+                const canManageFb = computed(() => {
+                    return typeof canAccessPage === 'function' ? canAccessPage('fb-manager.html') : false;
+                });
+
+                
 
                 const STORAGE_KEY = 'temple_fb_embed_configs';
                 const allConfigs = ref([]);
                 const currentFilter = ref('ALL');
                 const searchKeyword = ref('');
-                const activeItem = ref(null); // 目前點選並開啟播放的項目
+                const activeItem = ref(null);
+                const aspectOverride = ref(null); // 'LANDSCAPE' | 'PORTRAIT' | null
 
-                // 預設備援清冊 (涵蓋多筆測試影片與粉專)
+                // 追蹤目前瀏覽器視窗尺寸，用於即時縮放 Modal
+                const viewport = ref({
+                    width: window.innerWidth,
+                    height: window.innerHeight
+                });
+
                 const fallbackConfigs = [
                     {
                         id: 1,
@@ -310,8 +345,8 @@
                         allowFullScreen: true,
                         autoplay: false,
                         showText: true,
-                        width: 500,
-                        height: 400
+                        width: 800,
+                        height: 450
                     },
                     {
                         id: 2,
@@ -338,8 +373,8 @@
                         allowFullScreen: true,
                         autoplay: false,
                         showText: false,
-                        width: 500,
-                        height: 400
+                        width: 800,
+                        height: 450
                     }
                 ];
 
@@ -349,21 +384,12 @@
                 const filteredList = computed(() => {
                     return allConfigs.value.filter(item => {
                         const matchType = currentFilter.value === 'ALL' || item.embedType === currentFilter.value;
-                        const matchKw = !searchKeyword.value.trim() ||
-                            (item.title && item.title.includes(searchKeyword.value.trim())) ||
-                            (item.key && item.key.includes(searchKeyword.value.trim()));
+                        const kw = searchKeyword.value.trim().toLowerCase();
+                        const matchKw = !kw ||
+                            (item.title && item.title.toLowerCase().includes(kw)) ||
+                            (item.key && item.key.toLowerCase().includes(kw));
                         return matchType && matchKw;
                     });
-                });
-
-                const computedModalTabs = computed(() => {
-                    if (!activeItem.value) return 'timeline';
-                    const cfg = activeItem.value;
-                    const tabs = [];
-                    if (cfg.tabTimeline) tabs.push('timeline');
-                    if (cfg.tabEvents) tabs.push('events');
-                    if (cfg.tabMessages) tabs.push('messages');
-                    return tabs.length > 0 ? tabs.join(',') : 'timeline';
                 });
 
                 const getTabsString = (cfg) => {
@@ -374,7 +400,121 @@
                     return tabs.length > 0 ? tabs.join(',') : 'none';
                 };
 
-                // 載入配置清冊
+                const isShareShortUrl = (url) => {
+                    if (!url) return false;
+                    return /facebook\.com\/share\/(v|r|p)\//i.test(url.trim());
+                };
+
+                const cleanFbUrl = (rawUrl) => {
+                    try {
+                        const u = new URL(rawUrl.trim());
+                        u.searchParams.delete('fbclid');
+                        u.searchParams.delete('mibextid');
+                        u.searchParams.delete('rdid');
+                        return u.toString();
+                    } catch (e) {
+                        return (rawUrl || '').trim();
+                    }
+                };
+
+                // 自動判斷影片方向（直式 Reels 或 設定檔高度大於寬度 => PORTRAIT，其餘 => LANDSCAPE）
+                const detectVideoOrientation = (item) => {
+                    if (!item) return 'LANDSCAPE';
+                    const url = (item.pageUrl || '').toLowerCase();
+                    if (url.includes('/reel/') || url.includes('/share/r/')) {
+                        return 'PORTRAIT';
+                    }
+                    if (item.width && item.height && Number(item.height) > Number(item.width)) {
+                        return 'PORTRAIT';
+                    }
+                    return 'LANDSCAPE';
+                };
+
+                // 目前生效的影片方向（支援使用者手動覆寫）
+                const effectiveOrientation = computed(() => {
+                    if (aspectOverride.value) return aspectOverride.value;
+                    return detectVideoOrientation(activeItem.value);
+                });
+
+                // 依螢幕可用空間與內容比例，動態計算最適播放器尺寸
+                const computedPlayerBox = computed(() => {
+                    const item = activeItem.value;
+                    if (!item) return { width: 500, height: 400 };
+
+                    // 扣除 Modal 邊距、標題列與底欄高度後的可用畫布大小
+                    const isMobile = viewport.value.width < 640;
+                    const maxAvailW = Math.max(280, viewport.value.width - (isMobile ? 40 : 120));
+                    const maxAvailH = Math.max(260, viewport.value.height - (isMobile ? 150 : 185));
+
+                    if (item.embedType === 'VIDEO') {
+                        const isPortrait = effectiveOrientation.value === 'PORTRAIT';
+                        const extraTextHeight = item.showText === true ? 130 : 0;
+
+                        if (isPortrait) {
+                            // 直式影片 (9:16)，優先受限於視窗高度，最大寬度上限 440px
+                            const targetMaxW = Math.min(maxAvailW, 440);
+                            const availVideoH = Math.max(240, maxAvailH - extraTextHeight);
+                            let videoH = Math.min(availVideoH, Math.round(targetMaxW * (16 / 9)));
+                            let videoW = Math.round(videoH * (9 / 16));
+
+                            if (videoW > targetMaxW) {
+                                videoW = targetMaxW;
+                                videoH = Math.round(videoW * (16 / 9));
+                            }
+                            return {
+                                width: Math.max(260, videoW),
+                                height: videoH + extraTextHeight
+                            };
+                        } else {
+                            // 橫式影片 (16:9)，寬螢幕可放大至 960px
+                            const targetMaxW = Math.min(maxAvailW, 960);
+                            const availVideoH = Math.max(200, maxAvailH - extraTextHeight);
+                            let videoW = targetMaxW;
+                            let videoH = Math.round(videoW * (9 / 16));
+
+                            if (videoH > availVideoH) {
+                                videoH = availVideoH;
+                                videoW = Math.round(videoH * (16 / 9));
+                            }
+                            return {
+                                width: Math.max(280, videoW),
+                                height: videoH + extraTextHeight
+                            };
+                        }
+                    } else {
+                        // Facebook Page 粉絲專頁外掛 (Meta 官方支援寬度範圍 180 ~ 500px)
+                        const prefW = Number(item.width) || 500;
+                        const prefH = Number(item.height) || 650;
+                        return {
+                            width: Math.min(maxAvailW, Math.min(500, Math.max(280, prefW))),
+                            height: Math.min(maxAvailH, Math.max(360, prefH))
+                        };
+                    }
+                });
+
+                // 組合官方 Video Plugin iframe URL（帶入動態計算後的 width）
+                const buildVideoEmbedSrc = (item, dynamicWidth) => {
+                    const cleanUrl = encodeURIComponent(cleanFbUrl(item.pageUrl));
+                    const width = dynamicWidth || item.width || 500;
+                    const showText = item.showText === true ? 'true' : 'false';
+                    const autoplay = item.autoplay === true ? 'true' : 'false';
+                    return `https://www.facebook.com/plugins/video.php?href=${cleanUrl}&width=${width}&show_text=${showText}&autoplay=${autoplay}&appId`;
+                };
+
+                // 組合官方 Page Plugin iframe URL
+                const buildPageEmbedSrc = (item, dynamicWidth, dynamicHeight) => {
+                    const cleanUrl = encodeURIComponent(cleanFbUrl(item.pageUrl));
+                    const tabsStr = getTabsString(item);
+                    const tabs = tabsStr === 'none' ? 'timeline' : tabsStr;
+                    const width = dynamicWidth || item.width || 500;
+                    const height = dynamicHeight || item.height || 600;
+                    const smallHeader = item.smallHeader ? 'true' : 'false';
+                    const adaptWidth = item.adaptContainerWidth !== false ? 'true' : 'false';
+                    const hideCover = item.hideCover ? 'true' : 'false';
+                    const showFacepile = item.showFacepile !== false ? 'true' : 'false';
+                    return `https://www.facebook.com/plugins/page.php?href=${cleanUrl}&tabs=${tabs}&width=${width}&height=${height}&small_header=${smallHeader}&adapt_container_width=${adaptWidth}&hide_cover=${hideCover}&show_facepile=${showFacepile}&appId`;
+                };
+
                 const loadConfigs = async () => {
                     try {
                         const res = await fetch(`${getBaseUrl()}/settings/fb-configs`);
@@ -403,7 +543,6 @@
                     checkUrlParam();
                 };
 
-                // 若網址帶有 ?key=xxx，自動直接開啟該影片播放
                 const checkUrlParam = () => {
                     const params = new URLSearchParams(window.location.search);
                     const urlKey = params.get('key');
@@ -415,28 +554,42 @@
                     }
                 };
 
-                // 點選項目開啟播放器，並透過 FB.XFBML.parse 啟動
                 const openPlayer = (item) => {
+                    aspectOverride.value = null;
                     activeItem.value = item;
-                    nextTick(() => {
-                        setTimeout(() => {
-                            if (window.FB && typeof window.FB.XFBML.parse === 'function') {
-                                window.FB.XFBML.parse();
-                            }
-                        }, 100);
-                    });
                 };
 
-                // 關閉播放器 (移除 DOM 節點即停止影片聲音)
                 const closePlayer = () => {
                     activeItem.value = null;
+                    aspectOverride.value = null;
+                };
+
+                const handleKeydown = (e) => {
+                    if (e.key === 'Escape' && activeItem.value) {
+                        closePlayer();
+                    }
+                };
+
+                const handleResize = () => {
+                    viewport.value = {
+                        width: window.innerWidth,
+                        height: window.innerHeight
+                    };
                 };
 
                 onMounted(() => {
                     loadConfigs();
+                    window.addEventListener('keydown', handleKeydown);
+                    window.addEventListener('resize', handleResize);
+                });
+
+                onUnmounted(() => {
+                    window.removeEventListener('keydown', handleKeydown);
+                    window.removeEventListener('resize', handleResize);
                 });
 
                 return {
+                    canManageFb,
                     allConfigs,
                     currentFilter,
                     searchKeyword,
@@ -444,8 +597,14 @@
                     pageCount,
                     filteredList,
                     activeItem,
-                    computedModalTabs,
+                    aspectOverride,
+                    effectiveOrientation,
+                    computedPlayerBox,
                     getTabsString,
+                    isShareShortUrl,
+                    detectVideoOrientation,
+                    buildVideoEmbedSrc,
+                    buildPageEmbedSrc,
                     openPlayer,
                     closePlayer
                 };
