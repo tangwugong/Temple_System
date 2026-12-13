@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系統帳號與權限角色維護 - 五公祖師巖</title>
+    <!-- 身分與權限守衛 (限 ADMIN 管理員) -->
+    <script>
+        (function () {
+            try {
+                const token = localStorage.getItem('temple_token');
+                const userStr = localStorage.getItem('temple_user');
+                if (!token || !userStr) {
+                    window.location.replace('login.html');
+                    return;
+                }
+                const user = JSON.parse(userStr);
+                if (!user || user.role !== 'ADMIN') {
+                    alert('【權限不足】系統帳號與權限角色維護僅限主任委員與系統管理員存取！');
+                    window.location.replace('index.html');
+                }
+            } catch (e) {
+                window.location.replace('login.html');
+            }
+        })();
+    </script>
+    <script src="js/tailwindcss.js"></script>
+    <script src="js/vue.global.prod.js"></script>
+    <script src="js/common.js"></script>
+    <style>
+        [v-cloak] {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-[#FFFDF7] text-slate-800 min-h-screen">
+    <div id="app" v-cloak class="max-w-7xl mx-auto px-4 py-6 sm:py-8 space-y-6">
+
+        <!-- 頂部標題列 -->
+        <div class="bg-white p-5 sm:p-6 rounded-2xl border border-amber-200 shadow-sm flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <a href="index.html" class="p-2.5 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center gap-1 shadow-sm">
+                    <span>⬅️</span> 大廳
+                </a>
+                <a href="settings.html" class="p-2.5 bg-amber-50 hover:bg-amber-100 rounded-xl border border-amber-200 text-amber-900 text-xs font-bold transition-all flex items-center gap-1 shadow-sm">
+                    <span>⚙️</span> 系統參數
+                </a>
+                <span class="text-3xl p-2.5 bg-amber-100 rounded-xl">🔑</span>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-black text-slate-900">五公祖師巖 ‧ 系統帳號與權限角色維護</h1>
+                    <p class="text-xs text-gray-500">管理執事與志工後台登入帳號、功能模組權限指派及帳號狀態控管</p>
+                </div>
+            </div>
+            <span class="text-xs bg-red-100 text-red-800 font-bold px-3 py-1.5 rounded-xl border border-red-200">
+                🛡️ 管理員專用權限專區 (ADMIN)
+            </span>
+        </div>
+
+        <!-- 主體區塊 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- 左：建立登入帳號 -->
+            <div class="bg-white p-6 rounded-2xl border border-amber-200 shadow-sm space-y-4 h-fit">
+                <h3 class="font-bold text-sm text-slate-900 border-b pb-2 flex items-center gap-1.5">
+                    <span>➕</span> 建立新系統使用者帳號
+                </h3>
+
+                <div class="space-y-3 text-xs">
+                    <!-- 登入帳號 (手動輸入 + 即時重複防呆) -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="font-bold text-gray-700">登入帳號 (Username) *</label>
+                            <span class="text-[11px] text-gray-400">限英數字或底線</span>
+                        </div>
+                        <input v-model.trim="userForm.username"
+                               type="text"
+                               autocomplete="off"
+                               placeholder="請手動輸入登入帳號（例：vol_wang）"
+                               :class="duplicateUser ? 'border-red-500 bg-red-50/40 text-red-900 focus:border-red-600' : 'border-amber-200 focus:border-amber-700'"
+                               class="w-full border rounded-xl px-3 py-2 font-mono outline-none transition-colors" />
+
+                        <!-- 即時狀態回饋 -->
+                        <p v-if="duplicateUser" class="mt-1.5 text-[11px] font-bold text-red-600 flex items-center gap-1">
+                            <span>⚠️</span>
+                            <span>此帳號「{{ duplicateUser.username }}」已存在（使用人：{{ duplicateUser.real_name }}），請更換其他帳號！</span>
+                        </p>
+                        <p v-else-if="userForm.username && !isValidUsernameFormat" class="mt-1.5 text-[11px] font-bold text-amber-700 flex items-center gap-1">
+                            <span>ℹ️</span>
+                            <span>帳號僅建議使用英文字母、數字、底線 (_) 或減號 (-)，長度 3~20 碼。</span>
+                        </p>
+                        <p v-else-if="userForm.username && isValidUsernameFormat" class="mt-1.5 text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                            <span>✅</span>
+                            <span>此帳號目前尚無人使用，可以建立。</span>
+                        </p>
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-gray-700 mb-1">預設登入密碼 *</label>
+                        <input v-model="userForm.password"
+                               type="password"
+                               autocomplete="new-password"
+                               placeholder="請設定安全密碼"
+                               class="w-full border border-amber-200 rounded-xl px-3 py-2 font-mono outline-none focus:border-amber-700" />
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-gray-700 mb-1">執事真實姓名 *</label>
+                        <input v-model.trim="userForm.realName"
+                               type="text"
+                               placeholder="例：王小明 師兄"
+                               class="w-full border border-amber-200 rounded-xl px-3 py-2 outline-none focus:border-amber-700" />
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-gray-700 mb-1">指派權限角色 (Role) *</label>
+                        <select v-model="userForm.role" class="w-full border border-amber-200 rounded-xl px-3 py-2 bg-white font-bold text-amber-900 outline-none focus:border-amber-700">
+                            <option value="VOLUNTEER">臨櫃服務志工 (VOLUNTEER) - 點燈/活動/物資</option>
+                            <option value="ACCOUNTANT">會計出納執事 (ACCOUNTANT) - 財務日記帳/物資</option>
+                            <option value="RITUAL">法會科儀組長 (RITUAL) - 法會排程/物資</option>
+                            <option value="ADMIN">主委 / 系統管理員 (ADMIN) - 全模組存取</option>
+                        </select>
+                    </div>
+
+                    <button @click="submitUser"
+                            :disabled="Boolean(duplicateUser) || isSubmitting"
+                            :class="duplicateUser ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-amber-900 hover:bg-amber-950 active:scale-95 text-white'"
+                            class="w-full py-2.5 font-bold rounded-xl shadow transition-all">
+                        {{ duplicateUser ? '⛔ 帳號重複，無法建立' : (isSubmitting ? '檢查並建立中...' : '建立系統登入帳號') }}
+                    </button>
+                </div>
+
+                <!-- 角色權限說明卡 -->
+                <div class="p-3.5 bg-amber-50/70 rounded-xl border border-amber-200/80 text-[11px] text-amber-950 space-y-1">
+                    <div class="font-bold">📌 權限角色說明：</div>
+                    <div>• <span class="font-mono font-bold">ADMIN</span>：主委/系統管理員，具最高系統參數與帳號設定權。</div>
+                    <div>• <span class="font-mono font-bold">ACCOUNTANT</span>：會計出納，負責善款收支與財務帳務管理。</div>
+                    <div>• <span class="font-mono font-bold">RITUAL</span>：法會科儀組，負責法會期程、疏文與祭典業務。</div>
+                    <div>• <span class="font-mono font-bold">VOLUNTEER</span>：臨櫃志工，負責信眾點燈安奉與日常接待。</div>
+                </div>
+            </div>
+
+            <!-- 右：帳號清冊 -->
+            <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-amber-200 shadow-sm space-y-4">
+                <div class="flex justify-between items-center border-b pb-2">
+                    <h3 class="font-bold text-sm text-slate-900">系統授權帳號一覽 (共 {{ userList.length }} 個帳號)</h3>
+                    <button @click="loadUsers" class="text-xs text-amber-800 hover:underline">🔄 重新整理</button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-amber-50 text-amber-950 font-bold border-b border-amber-200">
+                                <th class="py-2.5 px-3">帳號</th>
+                                <th class="py-2.5 px-3">使用者大名</th>
+                                <th class="py-2.5 px-3">系統權限角色</th>
+                                <th class="py-2.5 px-3">狀態</th>
+                                <th class="py-2.5 px-3">建立時間</th>
+                                <th class="py-2.5 px-3 text-center">管理動作</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <tr v-for="u in userList"
+                                :key="u.user_id"
+                                :class="duplicateUser && duplicateUser.user_id === u.user_id ? 'bg-red-50/80' : 'hover:bg-amber-50/40'">
+                                <td class="py-2.5 px-3 font-mono font-bold text-slate-800">
+                                    {{ u.username }}
+                                    <span v-if="duplicateUser && duplicateUser.user_id === u.user_id"
+                                          class="ml-1 text-[10px] bg-red-600 text-white px-1.5 py-0.5 rounded">
+                                        重複
+                                    </span>
+                                </td>
+                                <td class="py-2.5 px-3 font-bold text-amber-900">{{ u.real_name }}</td>
+                                <td class="py-2.5 px-3">
+                                    <select v-if="u.username !== 'admin'"
+                                            :value="u.role"
+                                            @change="changeUserRole(u, $event.target.value)"
+                                            class="px-2 py-1 rounded font-bold text-[11px] border outline-none cursor-pointer"
+                                            :class="{
+                                                'bg-red-50 text-red-800 border-red-200': u.role === 'ADMIN',
+                                                'bg-blue-50 text-blue-800 border-blue-200': u.role === 'ACCOUNTANT',
+                                                'bg-purple-50 text-purple-800 border-purple-200': u.role === 'RITUAL',
+                                                'bg-emerald-50 text-emerald-800 border-emerald-200': u.role === 'VOLUNTEER'
+                                            }">
+                                        <option value="VOLUNTEER">VOLUNTEER</option>
+                                        <option value="ACCOUNTANT">ACCOUNTANT</option>
+                                        <option value="RITUAL">RITUAL</option>
+                                        <option value="ADMIN">ADMIN</option>
+                                    </select>
+                                    <span v-else class="px-2 py-0.5 rounded font-bold text-[10px] bg-red-100 text-red-800">
+                                        ADMIN (預設主帳號)
+                                    </span>
+                                </td>
+                                <td class="py-2.5 px-3">
+                                    <span :class="u.status === 'ACTIVE' ? 'text-emerald-700 font-bold' : 'text-gray-400'">
+                                        {{ u.status === 'ACTIVE' ? '● 正常使用' : '○ 已停用' }}
+                                    </span>
+                                </td>
+                                <td class="py-2.5 px-3 font-mono text-gray-500">{{ u.created_at ? u.created_at.split('T')[0] : '-' }}</td>
+                                <td class="py-2.5 px-3 text-center space-x-2">
+                                    <button @click="promptResetPassword(u)" class="text-amber-800 font-bold hover:underline">重設密碼</button>
+                                    <button v-if="u.username !== 'admin'"
+                                            @click="toggleUserStatus(u)"
+                                            :class="u.status === 'ACTIVE' ? 'text-red-600' : 'text-emerald-600'"
+                                            class="font-bold hover:underline">
+                                        {{ u.status === 'ACTIVE' ? '停用' : '啟用' }}
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr v-if="userList.length === 0">
+                                <td colspan="6" class="text-center py-8 text-gray-400">目前尚無系統帳號資料</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted } = Vue;
+
+        createApp({
+            setup() {
+                const getBaseUrl = () => {
+                    let base = (typeof getApiBase === 'function') ? getApiBase() : ((typeof API_BASE !== 'undefined') ? API_BASE : '/api');
+                    return base.replace(/\/+$/, '');
+                };
+
+                const userList = ref([]);
+                const isSubmitting = ref(false);
+                const userForm = ref({
+                    username: '',
+                    password: '',
+                    realName: '',
+                    role: 'VOLUNTEER'
+                });
+
+                // 即時比對帳號是否已存在（不分大小寫、去前後空白）
+                const duplicateUser = computed(() => {
+                    const input = (userForm.value.username || '').trim().toLowerCase();
+                    if (!input) return null;
+                    return userList.value.find(u => (u.username || '').trim().toLowerCase() === input) || null;
+                });
+
+                // 檢查帳號字元格式（3~20碼英數字、底線、減號）
+                const isValidUsernameFormat = computed(() => {
+                    const input = (userForm.value.username || '').trim();
+                    if (!input) return false;
+                    return /^[a-zA-Z0-9_-]{3,20}$/.test(input);
+                });
+
+                const loadUsers = async () => {
+                    try {
+                        const res = await fetch(`${getBaseUrl()}/settings/users`);
+                        const d = await res.json();
+                        if (d.success) userList.value = d.data;
+                    } catch (e) {
+                        console.error('載入帳號失敗', e);
+                    }
+                };
+
+                const submitUser = async () => {
+                    const cleanUsername = (userForm.value.username || '').trim();
+                    const cleanRealName = (userForm.value.realName || '').trim();
+
+                    if (!cleanUsername || !userForm.value.password || !cleanRealName) {
+                        return alert('請填寫完整帳號、密碼與執事真實姓名！');
+                    }
+
+                    if (!isValidUsernameFormat.value) {
+                        return alert('帳號格式不符：請使用 3~20 碼英文字母、數字、底線 (_) 或減號 (-)。');
+                    }
+
+                    // 第一道防呆：比對目前已載入清單
+                    if (duplicateUser.value) {
+                        return alert(`⚠️ 帳號重複：登入帳號「${duplicateUser.value.username}」已被「${duplicateUser.value.real_name}」使用，請改用其他帳號！`);
+                    }
+
+                    isSubmitting.value = true;
+                    try {
+                        // 第二道防呆：送出前先向伺服器重新拉取最新名單，防止多視窗同時建帳衝突
+                        await loadUsers();
+                        if (duplicateUser.value) {
+                            alert(`⚠️ 帳號重複：登入帳號「${duplicateUser.value.username}」剛剛已被建立，請更換其他帳號！`);
+                            return;
+                        }
+
+                        const payload = {
+                            ...userForm.value,
+                            username: cleanUsername,
+                            realName: cleanRealName
+                        };
+
+                        const res = await fetch(`${getBaseUrl()}/settings/users`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        const d = await res.json();
+
+                        if (res.status === 409 || !d.success) {
+                            alert(`建立失敗：${d.message || '該帳號可能已存在，請確認後重試'}`);
+                            await loadUsers();
+                            return;
+                        }
+
+                        alert(d.message || '系統登入帳號建立成功！');
+                        userForm.value = { username: '', password: '', realName: '', role: 'VOLUNTEER' };
+                        await loadUsers();
+                    } catch (e) {
+                        alert('伺服器連線異常，建立帳號失敗');
+                    } finally {
+                        isSubmitting.value = false;
+                    }
+                };
+
+                const changeUserRole = async (user, newRole) => {
+                    if (user.role === newRole) return;
+                    if (!confirm(`確定要將「${user.real_name} (${user.username})」的權限角色變更為 ${newRole} 嗎？`)) {
+                        await loadUsers();
+                        return;
+                    }
+                    try {
+                        const res = await fetch(`${getBaseUrl()}/settings/users/${user.user_id}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ role: newRole })
+                        });
+                        const d = await res.json();
+                        if (d.success) {
+                            alert('權限角色已更新！');
+                            await loadUsers();
+                        } else {
+                            alert(d.message || '更新失敗');
+                            await loadUsers();
+                        }
+                    } catch (e) {
+                        alert('操作失敗');
+                    }
+                };
+
+                const toggleUserStatus = async (user) => {
+                    const nextStatus = user.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
+                    const actionText = nextStatus === 'DISABLED' ? '停用' : '啟用';
+                    if (!confirm(`確定要${actionText}帳號「${user.real_name} (${user.username})」嗎？`)) return;
+
+                    try {
+                        const res = await fetch(`${getBaseUrl()}/settings/users/${user.user_id}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ status: nextStatus })
+                        });
+                        const d = await res.json();
+                        if (d.success) await loadUsers();
+                    } catch (e) {
+                        alert('操作失敗');
+                    }
+                };
+
+                const promptResetPassword = async (user) => {
+                    const newPass = prompt(`請輸入「${user.real_name}」的新密碼：`);
+                    if (!newPass || !newPass.trim()) return;
+                    try {
+                        const res = await fetch(`${getBaseUrl()}/settings/users/${user.user_id}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ password: newPass.trim() })
+                        });
+                        const d = await res.json();
+                        if (d.success) alert('密碼重設成功！');
+                    } catch (e) {
+                        alert('操作失敗');
+                    }
+                };
+
+                onMounted(async () => {
+                    await loadUsers();
+                });
+
+                return {
+                    userList,
+                    userForm,
+                    duplicateUser,
+                    isValidUsernameFormat,
+                    isSubmitting,
+                    loadUsers,
+                    submitUser,
+                    changeUserRole,
+                    toggleUserStatus,
+                    promptResetPassword
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

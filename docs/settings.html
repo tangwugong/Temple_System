@@ -37,7 +37,7 @@
 <body class="bg-[#FFFDF7] text-slate-800 min-h-screen">
     <div id="app" v-cloak class="max-w-7xl mx-auto px-4 py-6 sm:py-8 space-y-6">
 
-        <!-- 頂部標題列 (含返回大廳快捷鍵) -->
+        <!-- 頂部標題列 (含返回大廳與獨立帳號管理快捷鍵) -->
         <div class="bg-white p-5 sm:p-6 rounded-2xl border border-amber-200 shadow-sm flex flex-wrap justify-between items-center gap-4">
             <div class="flex items-center gap-3">
                 <a href="index.html" class="p-2.5 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center gap-1 shadow-sm">
@@ -46,12 +46,17 @@
                 <span class="text-3xl p-2.5 bg-amber-100 rounded-xl">⚙️</span>
                 <div>
                     <h1 class="text-lg sm:text-xl font-black text-slate-900">五公祖師巖 ‧ 系統核心參數維護</h1>
-                    <p class="text-xs text-gray-500">管理殿堂點燈規格、廟宇執事組織架構、系統帳號安全權限與文獻設定</p>
+                    <p class="text-xs text-gray-500">管理殿堂點燈規格、沿革大事記、殿堂聯絡資訊與聖尊善語錄設定</p>
                 </div>
             </div>
-            <span class="text-xs bg-red-100 text-red-800 font-bold px-3 py-1.5 rounded-xl border border-red-200">
-                🛡️ 管理員專用權限專區 (ADMIN)
-            </span>
+            <div class="flex items-center gap-2">
+                <a href="users.html" class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold px-3 py-1.5 rounded-xl border border-amber-300 transition-all flex items-center gap-1">
+                    <span>🔑</span> 帳號與權限維護
+                </a>
+                <span class="text-xs bg-red-100 text-red-800 font-bold px-3 py-1.5 rounded-xl border border-red-200">
+                    🛡️ 管理員專用權限專區 (ADMIN)
+                </span>
+            </div>
         </div>
 
         <!-- 功能頁籤分流 (Tab 切換) -->
@@ -60,16 +65,6 @@
                     :class="activeTab === 'LANTERN' ? 'border-b-2 border-amber-800 text-amber-900' : 'text-gray-500 hover:text-amber-800'"
                     class="py-3 px-3 flex items-center gap-1.5 transition-all whitespace-nowrap">
                 <span>🏮</span> 點燈規格與燈位
-            </button>
-            <button @click="activeTab = 'STAFF'"
-                    :class="activeTab === 'STAFF' ? 'border-b-2 border-amber-800 text-amber-900' : 'text-gray-500 hover:text-amber-800'"
-                    class="py-3 px-3 flex items-center gap-1.5 transition-all whitespace-nowrap">
-                <span>👥</span> 廟宇執事人員名冊
-            </button>
-            <button @click="activeTab = 'USERS'"
-                    :class="activeTab === 'USERS' ? 'border-b-2 border-amber-800 text-amber-900' : 'text-gray-500 hover:text-amber-800'"
-                    class="py-3 px-3 flex items-center gap-1.5 transition-all whitespace-nowrap">
-                <span>🔑</span> 系統帳號與權限角色
             </button>
             <button @click="activeTab = 'HISTORY'"
                     :class="activeTab === 'HISTORY' ? 'border-b-2 border-amber-800 text-amber-900' : 'text-gray-500 hover:text-amber-800'"
@@ -227,203 +222,7 @@
             </div>
         </div>
 
-        <!-- ================= 頁籤 2：廟宇執事人員名冊維護 ================= -->
-        <div v-if="activeTab === 'STAFF'" class="space-y-6">
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-                <!-- 左：建立執事人員 -->
-                <div class="bg-white p-6 rounded-2xl border border-amber-200 shadow-sm space-y-4 h-fit">
-                    <h3 class="font-bold text-sm text-slate-900 border-b pb-2 flex items-center gap-1.5">
-                        <span>➕</span> 登記廟宇執事 / 志工
-                    </h3>
-
-                    <div class="space-y-3 text-xs">
-                        <div>
-                            <label class="block font-bold text-gray-700 mb-1">人員大名 *</label>
-                            <input v-model="staffForm.name" type="text" placeholder="例：林志遠" class="w-full border rounded-xl px-3 py-2" />
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-2">
-                            <div>
-                                <label class="block font-bold text-gray-700 mb-1">所屬組織組別 *</label>
-                                <select v-model="staffForm.department" class="w-full border rounded-xl px-3 py-2 bg-white">
-                                    <option value="管理委員會">管理委員會</option>
-                                    <option value="總務組">總務組</option>
-                                    <option value="祭典科儀組">祭典科儀組</option>
-                                    <option value="會計組">會計組</option>
-                                    <option value="義工志工隊">義工志工隊</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block font-bold text-gray-700 mb-1">職稱頭銜 *</label>
-                                <input v-model="staffForm.title" type="text" placeholder="例：副組長 / 志工" class="w-full border rounded-xl px-3 py-2" />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block font-bold text-gray-700 mb-1">聯絡電話</label>
-                            <input v-model="staffForm.phone" type="text" placeholder="例：0912-345678" class="w-full border rounded-xl px-3 py-2" />
-                        </div>
-
-                        <div>
-                            <label class="block font-bold text-gray-700 mb-1">備註職掌說明</label>
-                            <input v-model="staffForm.memo" type="text" placeholder="例：週六上午大殿臨櫃服務" class="w-full border rounded-xl px-3 py-2" />
-                        </div>
-
-                        <button @click="submitStaff"
-                                class="w-full py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white font-bold rounded-xl shadow transition-all">
-                            登錄執事人員名冊
-                        </button>
-                    </div>
-                </div>
-
-                <!-- 右：執事人員清冊 -->
-                <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-amber-200 shadow-sm space-y-4">
-                    <div class="flex justify-between items-center border-b pb-2">
-                        <h3 class="font-bold text-sm text-slate-900">五公祖師巖 ‧ 現職人員名冊 (共 {{ staffList.length }} 員)</h3>
-                        <button @click="loadStaff" class="text-xs text-amber-800 hover:underline">🔄 重新整理</button>
-                    </div>
-
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse text-xs">
-                            <thead>
-                                <tr class="bg-amber-50 text-amber-950 font-bold border-b border-amber-200">
-                                    <th class="py-2.5 px-3">編號</th>
-                                    <th class="py-2.5 px-3">大名</th>
-                                    <th class="py-2.5 px-3">組織組別</th>
-                                    <th class="py-2.5 px-3">職稱</th>
-                                    <th class="py-2.5 px-3">聯絡電話</th>
-                                    <th class="py-2.5 px-3">備註說明</th>
-                                    <th class="py-2.5 px-3 text-center">操作</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100">
-                                <tr v-for="s in staffList" :key="s.staff_id" class="hover:bg-amber-50/40">
-                                    <td class="py-2.5 px-3 font-mono text-gray-500">{{ s.staff_id }}</td>
-                                    <td class="py-2.5 px-3 font-bold text-slate-800">{{ s.name }}</td>
-                                    <td class="py-2.5 px-3 font-medium text-amber-900">{{ s.department }}</td>
-                                    <td class="py-2.5 px-3">
-                                        <span class="bg-amber-100 text-amber-900 px-2 py-0.5 rounded font-bold text-[11px]">{{ s.title }}</span>
-                                    </td>
-                                    <td class="py-2.5 px-3 font-mono text-gray-600">{{ s.phone || '-' }}</td>
-                                    <td class="py-2.5 px-3 text-gray-500">{{ s.memo || '-' }}</td>
-                                    <td class="py-2.5 px-3 text-center">
-                                        <button @click="deleteStaff(s.staff_id)" class="text-red-600 hover:underline">移除</button>
-                                    </td>
-                                </tr>
-                                <tr v-if="staffList.length === 0">
-                                    <td colspan="7" class="text-center py-8 text-gray-400">目前尚無人員登錄</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-
-        <!-- ================= 頁籤 3：系統帳號與權限角色表維護 ================= -->
-        <div v-if="activeTab === 'USERS'" class="space-y-6">
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-                <!-- 左：建立登入帳號 -->
-                <div class="bg-white p-6 rounded-2xl border border-amber-200 shadow-sm space-y-4 h-fit">
-                    <h3 class="font-bold text-sm text-slate-900 border-b pb-2 flex items-center gap-1.5">
-                        <span>➕</span> 建立新系統使用者帳號
-                    </h3>
-
-                    <div class="space-y-3 text-xs">
-                        <div>
-                            <label class="block font-bold text-gray-700 mb-1">登入帳號 (Username) *</label>
-                            <input v-model="userForm.username" type="text" placeholder="例：vol_wang" class="w-full border rounded-xl px-3 py-2 font-mono" />
-                        </div>
-
-                        <div>
-                            <label class="block font-bold text-gray-700 mb-1">登入密碼 *</label>
-                            <input v-model="userForm.password" type="password" placeholder="請設定安全密碼" class="w-full border rounded-xl px-3 py-2 font-mono" />
-                        </div>
-
-                        <div>
-                            <label class="block font-bold text-gray-700 mb-1">執事真實姓名 *</label>
-                            <input v-model="userForm.realName" type="text" placeholder="例：王小明 師兄" class="w-full border rounded-xl px-3 py-2" />
-                        </div>
-
-                        <div>
-                            <label class="block font-bold text-gray-700 mb-1">指派權限角色 (Role) *</label>
-                            <select v-model="userForm.role" class="w-full border rounded-xl px-3 py-2 bg-white font-bold text-amber-900">
-                                <option value="VOLUNTEER">臨櫃服務志工 (VOLUNTEER) - 點燈/活動/物資</option>
-                                <option value="ACCOUNTANT">會計出納執事 (ACCOUNTANT) - 財務日記帳/物資</option>
-                                <option value="RITUAL">法會科儀組長 (RITUAL) - 法會排程/物資</option>
-                                <option value="ADMIN">主委 / 系統管理員 (ADMIN) - 全模組存取</option>
-                            </select>
-                        </div>
-
-                        <button @click="submitUser"
-                                class="w-full py-2.5 bg-amber-900 hover:bg-amber-950 text-white font-bold rounded-xl shadow transition-all">
-                            建立系統登入帳號
-                        </button>
-                    </div>
-                </div>
-
-                <!-- 右：帳號清冊 -->
-                <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-amber-200 shadow-sm space-y-4">
-                    <div class="flex justify-between items-center border-b pb-2">
-                        <h3 class="font-bold text-sm text-slate-900">系統授權帳號一覽 (共 {{ userList.length }} 個帳號)</h3>
-                        <button @click="loadUsers" class="text-xs text-amber-800 hover:underline">🔄 重新整理</button>
-                    </div>
-
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse text-xs">
-                            <thead>
-                                <tr class="bg-amber-50 text-amber-950 font-bold border-b border-amber-200">
-                                    <th class="py-2.5 px-3">帳號</th>
-                                    <th class="py-2.5 px-3">使用者大名</th>
-                                    <th class="py-2.5 px-3">系統權限角色</th>
-                                    <th class="py-2.5 px-3">狀態</th>
-                                    <th class="py-2.5 px-3">建立時間</th>
-                                    <th class="py-2.5 px-3 text-center">管理動作</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100">
-                                <tr v-for="u in userList" :key="u.user_id" class="hover:bg-amber-50/40">
-                                    <td class="py-2.5 px-3 font-mono font-bold text-slate-800">{{ u.username }}</td>
-                                    <td class="py-2.5 px-3 font-bold text-amber-900">{{ u.real_name }}</td>
-                                    <td class="py-2.5 px-3">
-                                        <span class="px-2 py-0.5 rounded font-bold text-[10px]"
-                                              :class="{
-                                                'bg-red-100 text-red-800': u.role === 'ADMIN',
-                                                'bg-blue-100 text-blue-800': u.role === 'ACCOUNTANT',
-                                                'bg-purple-100 text-purple-800': u.role === 'RITUAL',
-                                                'bg-emerald-100 text-emerald-800': u.role === 'VOLUNTEER'
-                                              }">
-                                            {{ u.role }}
-                                        </span>
-                                    </td>
-                                    <td class="py-2.5 px-3">
-                                        <span :class="u.status === 'ACTIVE' ? 'text-emerald-700 font-bold' : 'text-gray-400'">
-                                            {{ u.status === 'ACTIVE' ? '● 正常使用' : '○ 已停用' }}
-                                        </span>
-                                    </td>
-                                    <td class="py-2.5 px-3 font-mono text-gray-500">{{ u.created_at ? u.created_at.split('T')[0] : '-' }}</td>
-                                    <td class="py-2.5 px-3 text-center space-x-2">
-                                        <button @click="promptResetPassword(u)" class="text-amber-800 hover:underline">重設密碼</button>
-                                        <button v-if="u.username !== 'admin'"
-                                                @click="toggleUserStatus(u)"
-                                                :class="u.status === 'ACTIVE' ? 'text-red-600' : 'text-emerald-600'"
-                                                class="hover:underline">
-                                            {{ u.status === 'ACTIVE' ? '停用' : '啟用' }}
-                                        </button>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-
-        <!-- ================= 頁籤 4：廟宇沿革與大事記維護 ================= -->
+        <!-- ================= 頁籤 2：廟宇沿革與大事記維護 ================= -->
         <div v-if="activeTab === 'HISTORY'" class="space-y-6">
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
@@ -531,7 +330,7 @@
             </div>
         </div>
 
-        <!-- ================= 頁籤 5：廟宇聯絡資訊維護 ================= -->
+        <!-- ================= 頁籤 3：廟宇聯絡資訊維護 ================= -->
         <div v-if="activeTab === 'CONTACT'" class="space-y-6">
             <div class="bg-white p-6 sm:p-8 rounded-3xl border border-amber-200/90 shadow-sm space-y-6">
                 <div class="border-b border-amber-100 pb-3 flex justify-between items-center">
@@ -605,7 +404,7 @@
             </div>
         </div>
 
-        <!-- ================= 頁籤 6：五公聖尊聖紀與法相相簿維護 ================= -->
+        <!-- ================= 頁籤 4：五公聖尊聖紀與法相相簿維護 ================= -->
         <div v-if="activeTab === 'DEITIES'" class="space-y-6">
             <div class="bg-white p-6 sm:p-8 rounded-3xl border border-amber-200/90 shadow-sm space-y-6">
                 <div class="border-b border-amber-100 pb-3 flex justify-between items-center">
@@ -738,7 +537,7 @@
             </div>
         </div>
 
-        <!-- ================= 頁籤 7：智慧善語錄維護 ================= -->
+        <!-- ================= 頁籤 5：智慧善語錄維護 ================= -->
         <div v-if="activeTab === 'QUOTES'" class="space-y-6">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
@@ -773,7 +572,6 @@
                             </div>
                         </div>
 
-                       
                         <!-- 善語錄媒體檔案（照片 / 影片）上傳區塊 -->
                         <div class="space-y-2">
                             <label class="block font-bold text-xs text-slate-700">
@@ -798,7 +596,7 @@
                                 </span>
                             </div>
 
-                            <!-- 預覽區塊：img 與 video 原生完美支援 Base64 src -->
+                            <!-- 預覽區塊 -->
                             <div v-if="quoteForm.imageUrl" class="relative mt-2 w-full max-w-sm rounded-xl overflow-hidden border border-amber-200 bg-black/5 p-1">
                                 <video v-if="isVideoFile(quoteForm.imageUrl)"
                                        :src="quoteForm.imageUrl"
@@ -821,8 +619,6 @@
                             <input v-model="quoteForm.imageUrl" type="text" placeholder="例：/public/images/Kind/xxx.jpg 或 data:image/..."
                                    class="w-full border border-amber-200 rounded-xl px-3 py-2 font-mono text-slate-800 outline-none focus:border-amber-700 truncate" />
                         </div>
-
-                        
 
                         <div>
                             <label class="block font-bold text-gray-700 mb-1">維護 / 發布日期 *</label>
@@ -907,8 +703,6 @@
                 const activeTab = ref('LANTERN');
 
                 const lanternConfigs = ref([]);
-                const staffList = ref([]);
-                const userList = ref([]);
 
                 const batchGenYear = ref(new Date().getFullYear() + 1);
                 const isGenerating = ref(false);
@@ -922,23 +716,6 @@
                     defaultFee: 600,
                     totalCapacity: 32,
                     isEnabled: true
-                });
-
-                // 執事表單
-                const staffForm = ref({
-                    name: '',
-                    department: '義工志工隊',
-                    title: '服務志工',
-                    phone: '',
-                    memo: ''
-                });
-
-                // 帳號表單
-                const userForm = ref({
-                    username: '',
-                    password: '',
-                    realName: '',
-                    role: 'VOLUNTEER'
                 });
 
                 // 沿革文案與大事記
@@ -1085,111 +862,7 @@
                     }
                 };
 
-                // --- 2. 執事人員 ---
-                const loadStaff = async () => {
-                    try {
-                        const res = await fetch(`${getBaseUrl()}/settings/staff`);
-                        const d = await res.json();
-                        if (d.success) staffList.value = d.data;
-                    } catch (e) {
-                        console.error('載入人員失敗', e);
-                    }
-                };
-
-                const submitStaff = async () => {
-                    if (!staffForm.value.name || !staffForm.value.title) return alert('請填寫姓名與職稱');
-                    try {
-                        const res = await fetch(`${getBaseUrl()}/settings/staff`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(staffForm.value)
-                        });
-                        const d = await res.json();
-                        if (d.success) {
-                            alert('人員登記成功！');
-                            staffForm.value = { name: '', department: '義工志工隊', title: '服務志工', phone: '', memo: '' };
-                            await loadStaff();
-                        }
-                    } catch (e) {
-                        alert('伺服器連線失敗');
-                    }
-                };
-
-                const deleteStaff = async (id) => {
-                    if (!confirm('確定要移除此筆執事人員資料嗎？')) return;
-                    try {
-                        const res = await fetch(`${getBaseUrl()}/settings/staff/${id}`, { method: 'DELETE' });
-                        const d = await res.json();
-                        if (d.success) await loadStaff();
-                    } catch (e) {
-                        alert('操作失敗');
-                    }
-                };
-
-                // --- 3. 系統帳號 ---
-                const loadUsers = async () => {
-                    try {
-                        const res = await fetch(`${getBaseUrl()}/settings/users`);
-                        const d = await res.json();
-                        if (d.success) userList.value = d.data;
-                    } catch (e) {
-                        console.error('載入帳號失敗', e);
-                    }
-                };
-
-                const submitUser = async () => {
-                    if (!userForm.value.username || !userForm.value.password || !userForm.value.realName) {
-                        return alert('請填寫完整帳號資訊');
-                    }
-                    try {
-                        const res = await fetch(`${getBaseUrl()}/settings/users`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(userForm.value)
-                        });
-                        const d = await res.json();
-                        alert(d.message);
-                        if (d.success) {
-                            userForm.value = { username: '', password: '', realName: '', role: 'VOLUNTEER' };
-                            await loadUsers();
-                        }
-                    } catch (e) {
-                        alert('操作失敗');
-                    }
-                };
-
-                const toggleUserStatus = async (user) => {
-                    const nextStatus = user.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
-                    try {
-                        const res = await fetch(`${getBaseUrl()}/settings/users/${user.user_id}`, {
-                            method: 'PATCH',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ status: nextStatus })
-                        });
-                        const d = await res.json();
-                        if (d.success) await loadUsers();
-                    } catch (e) {
-                        alert('操作失敗');
-                    }
-                };
-
-                const promptResetPassword = async (user) => {
-                    const newPass = prompt(`請輸入「${user.real_name}」的新密碼：`);
-                    if (!newPass || !newPass.trim()) return;
-                    try {
-                        const res = await fetch(`${getBaseUrl()}/settings/users/${user.user_id}`, {
-                            method: 'PATCH',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ password: newPass.trim() })
-                        });
-                        const d = await res.json();
-                        if (d.success) alert('密碼重設成功！');
-                    } catch (e) {
-                        alert('操作失敗');
-                    }
-                };
-
-                // --- 4. 廟宇沿革 ---
+                // --- 2. 廟宇沿革 ---
                 const loadHistoryData = async () => {
                     try {
                         const res = await fetch(`${getBaseUrl()}/history`);
@@ -1279,7 +952,7 @@
                     }
                 };
 
-                // --- 5. 聯絡設定 ---
+                // --- 3. 聯絡設定 ---
                 const loadContactSettings = async () => {
                     try {
                         const res = await fetch(`${getBaseUrl()}/settings/contact`);
@@ -1310,7 +983,7 @@
                     }
                 };
 
-                // --- 6. 五公聖尊 ---
+                // --- 4. 五公聖尊 ---
                 const addPhotoToCurrentDeity = () => {
                     if (!currentDeity.value) return;
                     if (!currentDeity.value.photos) currentDeity.value.photos = [];
@@ -1366,7 +1039,7 @@
                     }
                 };
 
-                // --- 7. 善語錄 ---
+                // --- 5. 善語錄 ---
                 const resetQuoteForm = () => {
                     quoteForm.value = {
                         id: null,
@@ -1442,21 +1115,16 @@
                     await saveQuotesToDB();
                 };
 
-                 
                 const isVideoFile = (url) => {
                     if (!url) return false;
-                    // 支援 Base64 格式 (data:video/mp4;base64...) 與一般副檔名判斷
                     if (url.startsWith('data:video/')) return true;
                     return /\.(mp4|webm|mov)$/i.test(url);
                 };
 
-
-                // 1. 智慧善語錄檔案上傳：純前端轉 Base64，不呼叫任何後端 upload API
                 const handleKindFileUpload = (e) => {
                     const file = e.target.files[0];
                     if (!file) return;
 
-                    // 限制單檔 15MB 避免資料庫存取負擔過大
                     if (file.size > 15 * 1024 * 1024) {
                         alert('檔案過大，請選擇小於 15MB 的照片或影片！');
                         e.target.value = '';
@@ -1467,7 +1135,6 @@
 
                     const reader = new FileReader();
                     reader.onload = () => {
-                        // 直接將包含 MIME 前綴的 Base64 字串填入表單
                         quoteForm.value.imageUrl = reader.result;
                         isUploadingMedia.value = false;
                         e.target.value = '';
@@ -1483,7 +1150,6 @@
                     reader.readAsDataURL(file);
                 };
 
-                // 2. 神尊法相相片上傳：純前端轉 Base64，不呼叫任何後端 upload API
                 const handleDeityPhotoUpload = (e, photoIndex) => {
                     const file = e.target.files[0];
                     if (!file) return;
@@ -1496,7 +1162,6 @@
 
                     const reader = new FileReader();
                     reader.onload = () => {
-                        // 直接將 Base64 寫入目前選取神尊對應的照片網址中
                         currentDeity.value.photos[photoIndex].url = reader.result;
                         e.target.value = '';
                         alert('神尊相片已成功載入為 Base64！請點擊右上角「儲存全體聖尊資料」以保存。');
@@ -1510,12 +1175,9 @@
                     reader.readAsDataURL(file);
                 };
 
-                 
                 onMounted(async () => {
                     await Promise.all([
                         loadLanternConfigs(),
-                        loadStaff(),
-                        loadUsers(),
                         loadHistoryData(),
                         loadContactSettings(),
                         loadDeitiesSettings(),
@@ -1526,25 +1188,14 @@
                 return {
                     activeTab,
                     lanternConfigs,
-                    staffList,
-                    userList,
                     lanternForm,
-                    staffForm,
-                    userForm,
                     batchGenYear,
                     isGenerating,
                     triggerBatchGenerate,
                     loadLanternConfigs,
-                    loadStaff,
-                    loadUsers,
                     submitLanternConfig,
                     editLantern,
                     deleteLantern,
-                    submitStaff,
-                    deleteStaff,
-                    submitUser,
-                    toggleUserStatus,
-                    promptResetPassword,
                     historyForm,
                     timelineList,
                     timelineForm,
