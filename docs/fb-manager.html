@@ -2,11 +2,32 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Facebook 嵌入參數設定管理 - 五公祖師巖</title>
-    <!-- 引入 CDN 資源 (避免本地缺檔導致空白) -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <!-- 身分與權限守衛 (限 ADMIN 管理員，防止載入前畫面閃爍) -->
+    <script>
+        (function () {
+            try {
+                const token = localStorage.getItem('temple_token');
+                const userStr = localStorage.getItem('temple_user');
+                if (!token || !userStr) {
+                    window.location.replace('login.html');
+                    return;
+                }
+                const user = JSON.parse(userStr);
+                if (!user || user.role.toLowerCase() !== 'admin') {
+                    alert('【權限不足】Facebook 嵌入參數設定僅限主任委員與系統管理員存取！');
+                    window.location.replace('index.html');
+                }
+            } catch (e) {
+                window.location.replace('login.html');
+            }
+        })();
+    </script>
+    <script src="js/tailwindcss.js"></script>
+    <script src="js/vue.global.prod.js"></script>
+    <script src="js/common.js"></script>
     <style>
         [v-cloak] {
             display: none;
@@ -51,9 +72,9 @@
             <div class="lg:col-span-4 bg-white p-6 rounded-3xl border border-amber-200/90 shadow-sm space-y-4 text-xs">
                 <div class="border-b border-amber-100 pb-2 flex justify-between items-center">
                     <h3 class="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-                        <span>✍️</span> {{ form.id ? '編輯嵌入項目' : '新增 Facebook 嵌入配置' }}
+                        <span>✍️</span> {{ isEditing ? '編輯嵌入項目' : '新增 Facebook 嵌入配置' }}
                     </h3>
-                    <button v-if="form.id" @click="resetForm" class="text-xs text-gray-500 hover:underline">
+                    <button v-if="isEditing" @click="resetForm" class="text-xs text-gray-500 hover:underline">
                         重設表單
                     </button>
                 </div>
@@ -63,12 +84,12 @@
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">嵌入類型 (Embed Type) *</label>
                         <div class="grid grid-cols-2 gap-2">
-                            <button type="button" @click="form.embedType = 'PAGE'"
+                            <button type="button" @click="setEmbedType('PAGE')"
                                     :class="form.embedType === 'PAGE' ? 'bg-amber-800 text-white font-bold border-amber-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
                                     class="py-2 px-3 rounded-xl border transition-all text-xs flex items-center justify-center gap-1">
                                 <span>📄</span> 粉絲專頁 (Page)
                             </button>
-                            <button type="button" @click="form.embedType = 'VIDEO'"
+                            <button type="button" @click="setEmbedType('VIDEO')"
                                     :class="form.embedType === 'VIDEO' ? 'bg-amber-800 text-white font-bold border-amber-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
                                     class="py-2 px-3 rounded-xl border transition-all text-xs flex items-center justify-center gap-1">
                                 <span>🎥</span> 影片 / 直播 (Video)
@@ -76,17 +97,27 @@
                         </div>
                     </div>
 
+                    <!-- 配置代碼 Key：系統自動產生 (唯讀) -->
                     <div>
-                        <label class="block font-bold text-slate-700 mb-1">配置代碼 Key (英數唯一值) *</label>
-                        <input v-model="form.key" type="text" placeholder="例：ritual_live, main_video"
-                               :disabled="!!form.id"
-                               class="w-full border border-amber-200 rounded-xl px-3 py-2 font-mono font-bold outline-none focus:border-amber-700 disabled:bg-slate-100 text-slate-800" />
-                        <p class="text-[10px] text-slate-400 mt-0.5">呼叫網址參數：fb-display.html?key={{ form.key || 'xxx' }}</p>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="font-bold text-slate-700">配置代碼 Key (系統自動產生)</label>
+                            <button v-if="!isEditing"
+                                    type="button"
+                                    @click="regenerateKey"
+                                    class="text-[11px] text-amber-800 hover:underline font-bold">
+                                🔄 重新產生代碼
+                            </button>
+                        </div>
+                        <input :value="form.key"
+                               type="text"
+                               readonly
+                               class="w-full border border-amber-200 rounded-xl px-3 py-2 font-mono font-bold bg-slate-100 text-amber-950 outline-none cursor-not-allowed select-all" />
+                        <p class="text-[10px] text-slate-400 mt-0.5">呼叫網址參數：fb-display.html?key={{ form.key }}</p>
                     </div>
 
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">區域名稱 / 影音標題 *</label>
-                        <input v-model="form.title" type="text" placeholder="例：甲辰年五公菩薩起壇祈安大典精華"
+                        <input v-model.trim="form.title" type="text" placeholder="例：甲辰年五公菩薩起壇祈安大典精華"
                                class="w-full border border-amber-200 rounded-xl px-3 py-2 outline-none focus:border-amber-700 font-bold" />
                     </div>
 
@@ -95,7 +126,7 @@
                         <label class="block font-bold text-slate-700 mb-1">
                             {{ form.embedType === 'VIDEO' ? 'Facebook 影片或直播網址 *' : 'Facebook 粉絲專頁網址 *' }}
                         </label>
-                        <input v-model="form.pageUrl" type="text"
+                        <input v-model.trim="form.pageUrl" type="text"
                                :placeholder="form.embedType === 'VIDEO' ? 'https://www.facebook.com/watch/?v=... 或 /videos/...' : 'https://www.facebook.com/...'"
                                class="w-full border border-amber-200 rounded-xl px-3 py-2 font-mono text-[11px] outline-none focus:border-amber-700 bg-amber-50/20" />
                     </div>
@@ -172,7 +203,7 @@
                     <button @click="saveConfig"
                             :disabled="isSubmitting"
                             class="w-full py-2.5 bg-amber-800 hover:bg-amber-900 active:scale-95 disabled:bg-slate-400 text-white font-bold rounded-xl shadow transition-all flex items-center justify-center gap-1.5">
-                        <span>💾</span> {{ isSubmitting ? '正在儲存中...' : (form.id ? '儲存修改' : '加入配置 Table') }}
+                        <span>💾</span> {{ isSubmitting ? '正在儲存中...' : (isEditing ? '儲存修改' : '加入配置 Table') }}
                     </button>
                 </div>
             </div>
@@ -275,44 +306,25 @@
 
                 const STORAGE_KEY = 'temple_fb_embed_configs';
 
-                // 本地預設備援資料 (涵蓋粉專與影音直播兩種類型)
-                const defaultConfigs = [
-                    {
-                        id: 1,
-                        key: 'home_main',
-                        embedType: 'PAGE',
-                        title: '大殿首頁主社群動態牆',
-                        pageUrl: 'https://www.facebook.com/profile.php?id=100081917586101',
-                        tabTimeline: true,
-                        tabEvents: true,
-                        tabMessages: false,
-                        width: 500,
-                        height: 650,
-                        adaptContainerWidth: true,
-                        smallHeader: false,
-                        hideCover: false,
-                        showFacepile: true
-                    },
-                    {
-                        id: 2,
-                        key: 'blessing_live',
-                        embedType: 'VIDEO',
-                        title: '五公菩薩聖誕祝壽法會精華影音',
-                        pageUrl: 'https://www.facebook.com/facebook/videos/10153231379946729/',
-                        allowFullScreen: true,
-                        autoplay: false,
-                        showText: true,
-                        width: 500,
-                        height: 400
-                    }
-                ];
-
                 const configs = ref([]);
                 const isSubmitting = ref(false);
+                const isEditing = ref(false);
+
+                // 系統自動產生唯一配置代碼 Key
+                const generateAutoKey = (type = 'VIDEO') => {
+                    const prefix = type === 'PAGE' ? 'fb_page' : 'fb_video';
+                    let candidate = '';
+                    do {
+                        const ts = Date.now().toString(36);
+                        const rand = Math.random().toString(36).substring(2, 6);
+                        candidate = `${prefix}_${ts}_${rand}`;
+                    } while (configs.value.some(c => (c.key || '').toLowerCase() === candidate.toLowerCase()));
+                    return candidate;
+                };
 
                 const form = ref({
                     id: null,
-                    key: '',
+                    key: generateAutoKey('VIDEO'),
                     embedType: 'VIDEO',
                     title: '',
                     pageUrl: '',
@@ -330,12 +342,26 @@
                     showFacepile: true
                 });
 
+                // 切換嵌入類型時，若為新增模式則同步更新 Key 前綴
+                const setEmbedType = (type) => {
+                    form.value.embedType = type;
+                    if (!isEditing.value) {
+                        form.value.key = generateAutoKey(type);
+                    }
+                };
+
+                const regenerateKey = () => {
+                    if (!isEditing.value) {
+                        form.value.key = generateAutoKey(form.value.embedType);
+                    }
+                };
+
                 const loadConfigs = async () => {
                     try {
                         const res = await fetch(`${getBaseUrl()}/settings/fb-configs`);
                         if (res.ok) {
                             const d = await res.json();
-                            if (d.success && Array.isArray(d.data) && d.data.length > 0) {
+                            if (d.success && Array.isArray(d.data)) {
                                 configs.value = d.data;
                                 localStorage.setItem(STORAGE_KEY, JSON.stringify(d.data));
                                 return;
@@ -348,12 +374,14 @@
                     const saved = localStorage.getItem(STORAGE_KEY);
                     if (saved) {
                         try {
-                            configs.value = JSON.parse(saved);
-                            return;
+                            const parsed = JSON.parse(saved);
+                            if (Array.isArray(parsed)) {
+                                configs.value = parsed;
+                                return;
+                            }
                         } catch (e) { }
                     }
-                    configs.value = [...defaultConfigs];
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(configs.value));
+                    configs.value = [];
                 };
 
                 const getTabsString = (cfg) => {
@@ -365,9 +393,10 @@
                 };
 
                 const resetForm = () => {
+                    isEditing.value = false;
                     form.value = {
                         id: null,
-                        key: '',
+                        key: generateAutoKey('VIDEO'),
                         embedType: 'VIDEO',
                         title: '',
                         pageUrl: '',
@@ -386,38 +415,57 @@
                     };
                 };
 
-                // 在 fb-manager.html 的 saveConfig 替換為以下邏輯
                 const saveConfig = async () => {
-                    if (!form.value.key || !form.value.title || !form.value.pageUrl) {
-                        return alert('請填寫完整代碼 Key、名稱與網址！');
+                    const cleanTitle = (form.value.title || '').trim();
+                    const cleanUrl = (form.value.pageUrl || '').trim();
+
+                    if (!cleanTitle || !cleanUrl) {
+                        return alert('請填寫完整的區域名稱/影音標題與 Facebook 網址！');
+                    }
+
+                    // 新增時確保自動產生的 Key 唯一且有值
+                    let targetKey = (form.value.key || '').trim();
+                    if (!isEditing.value) {
+                        if (!targetKey || configs.value.some(c => c.key === targetKey)) {
+                            targetKey = generateAutoKey(form.value.embedType);
+                            form.value.key = targetKey;
+                        }
                     }
 
                     isSubmitting.value = true;
                     try {
+                        const payload = {
+                            ...form.value,
+                            key: targetKey,
+                            title: cleanTitle,
+                            pageUrl: cleanUrl
+                        };
+
                         const res = await fetch(`${getBaseUrl()}/settings/fb-configs`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(form.value)
+                            body: JSON.stringify(payload)
                         });
 
                         const d = await res.json();
 
                         if (res.ok && d.success) {
-                            alert(d.message || 'Facebook 嵌入項目已成功寫入資料庫！');
+                            alert(d.message || `Facebook 嵌入項目已成功寫入資料庫！(代碼：${targetKey})`);
                             await loadConfigs();
                             resetForm();
                         } else {
-                            // 直接跳出後端回傳的具體錯誤原因 (如 SQL 報錯)
                             alert('後端資料庫寫入失敗：\n' + (d.message || '未知錯誤'));
                         }
                     } catch (e) {
                         console.error('後端連線發生異常:', e);
-                        alert('無法連線至後端伺服器 API，請確認 server.js 是否已啟動！\n錯誤: ' + e.message);
+                        alert('無法連線至後端伺服器 API，請確認 server_PG.js 是否已啟動！\n錯誤: ' + e.message);
                     } finally {
                         isSubmitting.value = false;
                     }
                 };
+
                 const editConfig = (cfg) => {
+                    isEditing.value = true;
                     form.value = { ...cfg };
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 };
@@ -426,26 +474,20 @@
                     if (!confirm(`確定要刪除代碼為「${key}」的配置嗎？\n(此操作將同步自資料庫移除)`)) return;
 
                     try {
-                        const base = (typeof getBaseUrl === 'function' ? getBaseUrl() : '/api').replace(/\/+$/, '');
+                        const base = getBaseUrl();
                         const targetUrl = `${base}/settings/fb-configs/${encodeURIComponent(key.trim())}`;
-
-                        console.log('準備發送 DELETE 請求:', targetUrl);
 
                         const res = await fetch(targetUrl, {
                             method: 'DELETE',
-                            headers: {
-                                'Accept': 'application/json'
-                            }
+                            headers: { 'Accept': 'application/json' }
                         });
 
-                        // 檢查是否為 JSON 格式
                         const contentType = res.headers.get('content-type') || '';
                         let result;
 
                         if (contentType.includes('application/json')) {
                             result = await res.json();
                         } else {
-                            // 若不是 JSON（例如回傳了 HTML 404/500 頁面），改讀純文字避免崩潰
                             const textError = await res.text();
                             console.error('後端回傳非 JSON 回應:', textError);
                             alert(`請求失敗 (HTTP ${res.status})！\n後端回傳訊息：\n${textError.slice(0, 200)}`);
@@ -465,18 +507,20 @@
                     }
                 };
 
-                
-
-                
-
-                onMounted(() => {
-                    loadConfigs();
+                onMounted(async () => {
+                    await loadConfigs();
+                    if (!isEditing.value) {
+                        form.value.key = generateAutoKey(form.value.embedType);
+                    }
                 });
 
                 return {
                     configs,
                     form,
+                    isEditing,
                     isSubmitting,
+                    setEmbedType,
+                    regenerateKey,
                     getTabsString,
                     resetForm,
                     saveConfig,
