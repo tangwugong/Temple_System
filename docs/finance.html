@@ -47,21 +47,24 @@
                 display: none !important;
             }
 
-            body {
+            html, body {
                 background: #fff !important;
                 margin: 0 !important;
                 padding: 0 !important;
+                width: 100% !important;
             }
 
-                body * {
-                    visibility: hidden;
-                }
+            body * {
+                visibility: hidden;
+            }
 
-            #printable-area, #printable-area * {
+            /* 模式 A：列印收支清冊 (維持 A4 橫式) */
+            body:not(.printing-receipt) #printable-area,
+            body:not(.printing-receipt) #printable-area * {
                 visibility: visible;
             }
 
-            #printable-area {
+            body:not(.printing-receipt) #printable-area {
                 position: absolute;
                 left: 0;
                 top: 0;
@@ -72,29 +75,80 @@
                 margin: 0 !important;
             }
 
-            .print-header {
+            body:not(.printing-receipt) .print-header {
                 display: block !important;
             }
 
-            @page {
-                size: A4 landscape;
-                margin: 1cm;
-            }
-
-            table {
+            body:not(.printing-receipt) table {
                 width: 100% !important;
                 border-collapse: collapse !important;
             }
 
-            th, td {
+            body:not(.printing-receipt) th,
+            body:not(.printing-receipt) td {
                 border: 1px solid #000 !important;
                 padding: 4px 6px !important;
                 color: #000 !important;
                 font-size: 11px !important;
             }
 
-            th {
+            body:not(.printing-receipt) th {
                 background-color: #f0f0f0 !important;
+            }
+
+            /* 模式 B：列印單張或多筆收據 (A4 直式、每頁一筆上下雙聯：存根聯 + 收執聯) */
+            body.printing-receipt #printable-receipt,
+            body.printing-receipt #printable-receipt * {
+                visibility: visible;
+            }
+
+            body.printing-receipt #printable-receipt {
+                position: absolute !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #fff !important;
+                color: #000 !important;
+                display: block !important;
+            }
+
+            body.printing-receipt .receipt-page {
+                width: 100% !important;
+                height: 278mm !important; /* A4 297mm 扣除上下邊界約 19mm */
+                padding: 2mm !important;
+                margin: 0 !important;
+                box-sizing: border-box !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
+                page-break-inside: avoid !important;
+                page-break-after: always !important;
+                break-after: page !important;
+            }
+
+            body.printing-receipt .receipt-page:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+
+            body.printing-receipt .receipt-slip {
+                height: 130mm !important;
+                padding: 6mm 8mm !important;
+                border: 2px solid #78350f !important;
+                border-radius: 6px !important;
+                box-sizing: border-box !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
+                page-break-inside: avoid !important;
+            }
+
+            body.printing-receipt .receipt-cut-line {
+                margin: 2mm 0 !important;
+                border-top: 1.5px dashed #475569 !important;
+                text-align: center !important;
             }
         }
     </style>
@@ -103,7 +157,7 @@
     <div id="app" v-cloak class="max-w-7xl mx-auto px-4 py-6 space-y-6">
 
         <!-- 頂部功能橫條 -->
-        <div class="flex flex-wrap justify-between items-center bg-white p-5 rounded-2xl border border-slate-200 shadow-sm gap-4">
+        <div class="flex flex-wrap justify-between items-center bg-white p-5 rounded-2xl border border-slate-200 shadow-sm gap-4 no-print">
             <div class="flex items-center gap-3">
                 <a href="index.html" class="p-2 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center gap-1">
                     <span>⬅️</span> 大廳
@@ -126,7 +180,7 @@
         </div>
 
         <!-- 財務指標摘要 -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 no-print">
             <div class="bg-white p-5 rounded-2xl border border-emerald-200 shadow-sm">
                 <div class="flex justify-between items-center">
                     <p class="text-xs text-slate-500 font-medium">區間/條件 總收入</p>
@@ -154,7 +208,7 @@
         </div>
 
         <!-- 查詢篩選條件卡片 (獨立一列) -->
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4 text-xs">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4 text-xs no-print">
             <div class="flex justify-between items-center border-b border-slate-100 pb-2">
                 <h3 class="font-bold text-slate-900 flex items-center gap-1.5 text-sm">
                     <span>🔍</span> 收支條件篩選與多維度查詢
@@ -234,11 +288,18 @@
                 </div>
             </div>
 
-            <div class="flex justify-between items-center border-b border-slate-100 pb-2 no-print">
+            <div class="flex flex-wrap justify-between items-center border-b border-slate-100 pb-2 gap-2 no-print">
                 <h3 class="font-bold text-sm text-slate-900 flex items-center gap-2">
                     <span>📋</span> 收支流水明細清冊 (符合條件：<span class="text-slate-900 font-mono font-bold">{{ records.length }}</span> 筆)
                 </h3>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button"
+                            @click="openBatchReceiptModal"
+                            :disabled="selectedIds.length === 0"
+                            :class="selectedIds.length === 0 ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-blue-700 hover:bg-blue-800 active:scale-95 text-white'"
+                            class="px-3.5 py-1.5 text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5">
+                        <span>🖨️</span> 列印已勾選收據 ({{ selectedIds.length }})
+                    </button>
                     <button type="button" @click="printReport"
                             class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 active:scale-95 text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1.5">
                         <span>🖨️</span> 列印收支清冊
@@ -254,6 +315,12 @@
                 <table class="w-full text-left text-xs border-collapse">
                     <thead>
                         <tr class="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
+                            <th class="p-3 text-center w-10 no-print">
+                                <input type="checkbox"
+                                       v-model="isAllSelected"
+                                       class="w-4 h-4 rounded accent-blue-700 cursor-pointer"
+                                       title="全選 / 取消全選" />
+                            </th>
                             <th class="p-3">傳票單號</th>
                             <th class="p-3">日期</th>
                             <th class="p-3">收支別</th>
@@ -268,12 +335,20 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         <tr v-if="records.length === 0">
-                            <td colspan="10" class="text-center py-12 text-slate-400">
+                            <td colspan="11" class="text-center py-12 text-slate-400">
                                 目前尚無收支流水紀錄，或沒有符合篩選條件的資料。
                             </td>
                         </tr>
 
-                        <tr v-for="r in records" :key="r.id" class="hover:bg-slate-50/80 transition-colors">
+                        <tr v-for="r in records" :key="r.id"
+                            :class="selectedIds.includes(r.id) ? 'bg-blue-50/60' : 'hover:bg-slate-50/80'"
+                            class="transition-colors">
+                            <td class="p-3 text-center no-print">
+                                <input type="checkbox"
+                                       :value="r.id"
+                                       v-model="selectedIds"
+                                       class="w-4 h-4 rounded accent-blue-700 cursor-pointer" />
+                            </td>
                             <td class="p-3 font-mono font-bold text-slate-700 whitespace-nowrap">{{ r.txNo }}</td>
                             <td class="p-3 font-mono text-slate-500 whitespace-nowrap">{{ r.txDate }}</td>
                             <td class="p-3 whitespace-nowrap">
@@ -303,11 +378,14 @@
                                 </div>
                                 <div v-else class="truncate">{{ r.memo || '-' }}</div>
                             </td>
-                            <td class="p-3 text-center no-print whitespace-nowrap">
+                            <td class="p-3 text-center no-print whitespace-nowrap space-x-2">
+                                <button type="button" @click="openReceiptModal(r)"
+                                        class="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 rounded-lg font-bold text-[11px] transition-all inline-flex items-center gap-1">
+                                    <span>🖨️</span> 列印收據
+                                </button>
                                 <button v-if="r.sourceModule === 'LANTERN'" @click="openLanternDetailModal(r)" class="text-amber-800 hover:underline font-bold text-[11px]">
                                     燈位細項
                                 </button>
-                                <span v-else class="text-slate-400">-</span>
                             </td>
                         </tr>
                     </tbody>
@@ -317,7 +395,7 @@
         </div>
 
         <!-- ================= 下方：開立表單 (香油捐獻 / 支出核銷) ================= -->
-        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 no-print">
             <div class="flex justify-between items-center border-b pb-3">
                 <div>
                     <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
@@ -472,8 +550,149 @@
             </div>
         </div>
 
+        <!-- ================= 彈窗：列印單筆 / 多筆收據 Modal (A4 直式一頁雙聯) ================= -->
+        <div v-if="showReceiptModal && receiptRecords.length > 0" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+            <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden text-xs">
+                <!-- Modal 操作列 (不列印) -->
+                <div class="bg-slate-800 px-6 py-3.5 text-white flex justify-between items-center no-print">
+                    <h3 class="font-bold text-sm flex items-center gap-2">
+                        <span>🧾</span> 收據預覽（共 {{ receiptRecords.length }} 筆，將列印 {{ receiptRecords.length }} 頁 A4 雙聯）
+                    </h3>
+                    <button @click="showReceiptModal = false" class="text-slate-300 hover:text-white text-lg">✕</button>
+                </div>
+
+                <!-- 實際列印收據區 (每筆一頁 A4 直式：存根聯 + 收執聯) -->
+                <div class="p-4 sm:p-6 bg-slate-100 max-h-[75vh] overflow-y-auto">
+                    <div id="printable-receipt" class="space-y-8">
+
+                        <div v-for="(rec, rIdx) in receiptRecords" :key="rec.id || rIdx" class="receipt-page space-y-4">
+                            <!-- 迴圈渲染兩聯：存根聯 & 收執聯 -->
+                            <template v-for="(copy, idx) in receiptCopies" :key="copy.key">
+
+                                <!-- 中間裁切虛線 -->
+                                <div v-if="idx === 1" class="receipt-cut-line relative border-t-2 border-dashed border-slate-400 my-4 text-center">
+                                    <span class="relative -top-2.5 bg-slate-100 px-3 text-[11px] font-bold text-slate-500 tracking-widest">
+                                        ✂️ 沿 此 虛 線 裁 切 撕 開 ✂️
+                                    </span>
+                                </div>
+
+                                <div class="receipt-slip bg-white border-2 border-amber-900/80 p-5 sm:p-6 rounded-xl flex flex-col justify-between text-slate-900 relative">
+                                    <div class="flex justify-between items-start border-b-2 border-amber-900 pb-2.5 mb-3">
+                                        <div class="w-28 text-[10px] font-mono text-slate-500 leading-tight">
+                                            <div>收據編號：</div>
+                                            <div class="font-bold text-slate-900">{{ rec.receiptNo || '-' }}</div>
+                                        </div>
+                                        <div class="text-center">
+                                            <h2 class="text-xl font-black tracking-[0.25em] text-amber-950">五公祖師巖</h2>
+                                            <p class="text-xs font-bold tracking-[0.2em] text-amber-900 mt-0.5">
+                                                {{ rec.txType === 'INCOME' ? '感謝狀暨功德緣金收據' : '廟務公庫支出憑單' }}
+                                            </p>
+                                        </div>
+                                        <div class="w-28 text-right">
+                                            <span class="inline-block px-2 py-0.5 text-[11px] font-black rounded border"
+                                                  :class="copy.key === 'STUB' ? 'bg-amber-50 text-amber-950 border-amber-700' : 'bg-blue-50 text-blue-900 border-blue-700'">
+                                                {{ copy.title }}
+                                            </span>
+                                            <div class="text-[10px] text-slate-500 mt-1">{{ copy.desc }}</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex justify-between items-center text-[11px] font-mono text-slate-700 mb-2">
+                                        <div>傳票單號：<span class="font-bold text-slate-900">{{ rec.txNo }}</span></div>
+                                        <div>開立日期：<span class="font-bold text-slate-900">{{ rec.txDate }}</span></div>
+                                    </div>
+
+                                    <table class="w-full border-collapse border border-amber-900/70 text-xs mb-3">
+                                        <tbody>
+                                            <tr>
+                                                <th class="border border-amber-900/50 bg-amber-50/70 px-3 py-2 text-left w-28 font-bold text-amber-950">
+                                                    {{ rec.txType === 'INCOME' ? '繳款大德' : '受款對象' }}
+                                                </th>
+                                                <td class="border border-amber-900/50 px-3 py-2 font-bold text-sm text-slate-900">
+                                                    {{ rec.payerName }}
+                                                </td>
+                                                <th class="border border-amber-900/50 bg-amber-50/70 px-3 py-2 text-left w-24 font-bold text-amber-950">
+                                                    會計科目
+                                                </th>
+                                                <td class="border border-amber-900/50 px-3 py-2 font-bold text-slate-800">
+                                                    {{ rec.category }}
+                                                    <span v-if="rec.sourceModule === 'LANTERN'" class="ml-1 text-[10px] bg-amber-100 text-amber-900 px-1 py-0.5 rounded border border-amber-300">點燈</span>
+                                                    <span v-else-if="rec.sourceModule === 'EVENT'" class="ml-1 text-[10px] bg-purple-100 text-purple-900 px-1 py-0.5 rounded border border-purple-300">法會</span>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <th class="border border-amber-900/50 bg-amber-50/70 px-3 py-2 text-left font-bold text-amber-950">
+                                                    新台幣金額
+                                                </th>
+                                                <td colspan="3" class="border border-amber-900/50 px-3 py-2">
+                                                    <div class="flex flex-wrap justify-between items-center gap-2">
+                                                        <span class="font-bold text-sm tracking-wider text-amber-950">
+                                                            {{ numberToChinese(rec.amount) }}
+                                                        </span>
+                                                        <span class="font-mono font-black text-base text-red-700">
+                                                            NT$ {{ Number(rec.amount).toLocaleString() }}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <th class="border border-amber-900/50 bg-amber-50/70 px-3 py-2 text-left font-bold text-amber-950 align-top">
+                                                    摘要 / 明細
+                                                </th>
+                                                <td colspan="3" class="border border-amber-900/50 px-3 py-2 leading-relaxed min-h-[44px]">
+                                                    <div v-if="rec.sourceModule === 'LANTERN' && extractLanternCodes(rec.memo).length > 0" class="flex flex-wrap gap-1 mb-1">
+                                                        <span v-for="c in extractLanternCodes(rec.memo)" :key="c" class="bg-amber-50 text-amber-900 font-mono text-[10px] px-1.5 py-0.5 rounded border border-amber-300 font-bold">
+                                                            {{ c }}
+                                                        </span>
+                                                    </div>
+                                                    <div>{{ rec.memo || '（無備註）' }}</div>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+
+                                    <div class="space-y-2.5">
+                                        <p v-if="rec.txType === 'INCOME'" class="text-center text-[11px] text-amber-900 font-medium tracking-[0.2em]">
+                                            恭祝 善信大德 合家平安 福慧雙增 萬事如意
+                                        </p>
+                                        <div class="grid grid-cols-3 gap-4 text-center text-[11px] font-bold text-slate-700">
+                                            <div>
+                                                主任委員：
+                                                <div class="border-b border-dashed border-slate-400 h-6 mt-0.5"></div>
+                                            </div>
+                                            <div>
+                                                會計 / 出納：
+                                                <div class="border-b border-dashed border-slate-400 h-6 mt-0.5"></div>
+                                            </div>
+                                            <div>
+                                                經手執事：
+                                                <div class="border-b border-dashed border-slate-400 h-6 mt-0.5 flex items-end justify-center pb-0.5 font-normal text-slate-900">
+                                                    {{ rec.handledBy || '-' }}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- 彈窗底部按鈕 (不列印) -->
+                <div class="bg-white px-6 py-3.5 border-t flex justify-end gap-2 no-print">
+                    <button @click="showReceiptModal = false" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl">
+                        關閉
+                    </button>
+                    <button @click="executePrintReceipt" class="px-5 py-2 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl shadow flex items-center gap-1.5">
+                        <span>🖨️</span> 確認列印 ({{ receiptRecords.length }} 頁)
+                    </button>
+                </div>
+            </div>
+        </div>
+
         <!-- ================= 彈窗：點燈費用細項與燈位核定 Modal ================= -->
-        <div v-if="showDetailModal" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+        <div v-if="showDetailModal" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 no-print">
             <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden text-xs animate-in fade-in zoom-in-95 duration-200">
                 <div class="bg-amber-900 px-6 py-4 text-white flex justify-between items-center">
                     <div>
@@ -518,7 +737,10 @@
                     </p>
                 </div>
 
-                <div class="bg-gray-50 px-6 py-3 border-t flex justify-end">
+                <div class="bg-gray-50 px-6 py-3 border-t flex justify-end gap-2">
+                    <button @click="showDetailModal = false; openReceiptModal(activeRecord)" class="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl shadow flex items-center gap-1">
+                        <span>🖨️</span> 列印此筆收據
+                    </button>
                     <button @click="showDetailModal = false" class="px-5 py-2 bg-amber-800 hover:bg-amber-900 text-white font-bold rounded-xl shadow">
                         關閉視窗
                     </button>
@@ -539,6 +761,102 @@
 
                 const showDetailModal = ref(false);
                 const activeRecord = ref(null);
+
+                // A4 雙聯設定：第一聯存根聯、第二聯收執聯
+                const receiptCopies = [
+                    { key: 'STUB', title: '第一聯：存根聯', desc: '本巖留存記帳用' },
+                    { key: 'RECEIPT', title: '第二聯：收執聯', desc: '交善信 / 受款人收執' }
+                ];
+
+                // 收據預覽與多筆勾選控制
+                const selectedIds = ref([]);
+                const showReceiptModal = ref(false);
+                const receiptRecords = ref([]);
+
+                // 全選 / 取消全選
+                const isAllSelected = computed({
+                    get: () => records.value.length > 0 && records.value.every(r => selectedIds.value.includes(r.id)),
+                    set: (checked) => {
+                        selectedIds.value = checked ? records.value.map(r => r.id) : [];
+                    }
+                });
+
+                // 單筆列印收據
+                const openReceiptModal = (r) => {
+                    receiptRecords.value = [r];
+                    showReceiptModal.value = true;
+                };
+
+                // 批次列印已勾選收據
+                const openBatchReceiptModal = () => {
+                    const selected = records.value.filter(r => selectedIds.value.includes(r.id));
+                    if (selected.length === 0) {
+                        return alert('請先勾選至少一筆要列印的收支紀錄！');
+                    }
+                    receiptRecords.value = selected;
+                    showReceiptModal.value = true;
+                };
+
+                // 動態切換列印紙張方向 (清冊=A4橫式, 收據=A4直式)
+                const setPrintPageOrientation = (orientation) => {
+                    let styleEl = document.getElementById('dynamic-print-page');
+                    if (!styleEl) {
+                        styleEl = document.createElement('style');
+                        styleEl.id = 'dynamic-print-page';
+                        document.head.appendChild(styleEl);
+                    }
+                    const margin = orientation === 'portrait' ? '8mm' : '1cm';
+                    styleEl.textContent = `@media print { @page { size: A4 ${orientation}; margin: ${margin}; } }`;
+                };
+
+                const executePrintReceipt = () => {
+                    setPrintPageOrientation('portrait');
+                    document.body.classList.add('printing-receipt');
+                    window.print();
+                    setTimeout(() => {
+                        document.body.classList.remove('printing-receipt');
+                    }, 300);
+                };
+
+                // 金額轉中文大寫
+                const numberToChinese = (num) => {
+                    const n = Math.floor(Number(num) || 0);
+                    if (n === 0) return '零元整';
+                    const digits = ['零', '壹', '貳', '參', '肆', '伍', '陸', '柒', '捌', '玖'];
+                    const units = ['', '拾', '佰', '仟'];
+                    const bigUnits = ['', '萬', '億', '兆'];
+
+                    let str = String(n);
+                    let result = '';
+                    let groupIdx = 0;
+
+                    while (str.length > 0) {
+                        const part = str.slice(-4);
+                        str = str.slice(0, -4);
+                        let partStr = '';
+                        let zeroFlag = false;
+
+                        for (let i = 0; i < part.length; i++) {
+                            const d = Number(part[i]);
+                            const unit = units[part.length - 1 - i];
+                            if (d === 0) {
+                                zeroFlag = true;
+                            } else {
+                                if (zeroFlag) {
+                                    partStr += '零';
+                                    zeroFlag = false;
+                                }
+                                partStr += digits[d] + unit;
+                            }
+                        }
+
+                        if (partStr) {
+                            result = partStr + bigUnits[groupIdx] + result;
+                        }
+                        groupIdx++;
+                    }
+                    return result + '元整';
+                };
 
                 // 信眾主檔快速代入
                 const believerSearchQuery = ref('');
@@ -764,6 +1082,7 @@
 
                 // 讀取收支流水清冊
                 const loadFinanceData = async () => {
+                    selectedIds.value = [];
                     const apiBase = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : '/api';
                     const params = new URLSearchParams();
 
@@ -835,6 +1154,8 @@
                         alert('目前清冊尚無資料可供列印！');
                         return;
                     }
+                    setPrintPageOrientation('landscape');
+                    document.body.classList.remove('printing-receipt');
                     window.print();
                 };
 
@@ -880,10 +1201,20 @@
                     extractLanternCodes,
                     openLanternDetailModal,
                     showDetailModal,
-                    activeRecord
+                    activeRecord,
+                    receiptCopies,
+                    selectedIds,
+                    isAllSelected,
+                    showReceiptModal,
+                    receiptRecords,
+                    openReceiptModal,
+                    openBatchReceiptModal,
+                    executePrintReceipt,
+                    numberToChinese
                 };
             }
         }).mount('#app');
     </script>
 </body>
 </html>
+```[cite: 1]
