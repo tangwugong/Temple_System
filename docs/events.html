@@ -781,9 +781,9 @@
                 const verifyPayment = async (reg) => {
                     if (!confirm(`確定收到信眾「${reg.name}」的法會功德款 NT$ ${Number(reg.amount).toLocaleString()} 嗎？`)) return;
 
-                    // 確保從 localStorage 取出當前角色，未登入時預設帶 ACCOUNTANT
-                    let userRole = 'ACCOUNTANT';
-                    let userName = '會計組';
+                    // 優先從已載入的 currentUser 取得，若無則從 localStorage 備援
+                    let userRole = currentUser.value?.role || 'ACCOUNTANT';
+                    let userName = currentUser.value?.realName || currentUser.value?.username || '會計組';
                     try {
                         const user = JSON.parse(localStorage.getItem('temple_user') || '{}');
                         if (user.role) userRole = user.role;
@@ -791,7 +791,7 @@
                     } catch (e) { }
 
                     try {
-                        const res = await fetch(`/api/events/roster/${reg.regId}/verify-pay`, {
+                        const res = await fetch(`${getBaseUrl()}/events/roster/${reg.regId}/verify-pay`, {
                             method: 'PATCH',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
@@ -800,19 +800,66 @@
                             })
                         });
 
-                        const result = await res.json();
+                        const text = await res.text();
+                        let result;
+                        try {
+                            result = JSON.parse(text);
+                        } catch (parseErr) {
+                            console.error('後端回傳非 JSON 內容:', text);
+                            alert(`伺服器回應異常 (HTTP ${res.status})，請按 F12 查看 Console。`);
+                            return;
+                        }
+
                         if (res.ok && result.success) {
                             alert(result.message);
-                            // 重新整理名冊
-                            if (typeof loadRoster === 'function') loadRoster();
+                            // 修正：補傳 activeEvent.value.id 重新整理名冊
+                            if (activeEvent.value?.id) {
+                                await loadRoster(activeEvent.value.id);
+                            }
                         } else {
-                            alert('核銷失敗：' + (result.message || '伺服器拒絕操作'));
+                            alert('核銷失敗：' + (result.message || `伺服器拒絕操作 (HTTP ${res.status})`));
                         }
                     } catch (err) {
-                        console.error(err);
-                        alert('伺服器連線失敗，請檢查網路或後端 Console 報錯！');
+                        console.error('[verifyPayment 錯誤詳情]:', err);
+                        alert('伺服器連線失敗，請檢查網路或後端 Console 報錯！\n(' + err.message + ')');
                     }
                 };
+
+                // const verifyPayment = async (reg) => {
+                //     if (!confirm(`確定收到信眾「${reg.name}」的法會功德款 NT$ ${Number(reg.amount).toLocaleString()} 嗎？`)) return;
+
+                //     // 確保從 localStorage 取出當前角色，未登入時預設帶 ACCOUNTANT
+                //     let userRole = 'ACCOUNTANT';
+                //     let userName = '會計組';
+                //     try {
+                //         const user = JSON.parse(localStorage.getItem('temple_user') || '{}');
+                //         if (user.role) userRole = user.role;
+                //         if (user.realName || user.username) userName = user.realName || user.username;
+                //     } catch (e) { }
+
+                //     try {
+                //         const res = await fetch(`/api/events/roster/${reg.regId}/verify-pay`, {
+                //             method: 'PATCH',
+                //             headers: { 'Content-Type': 'application/json' },
+                //             body: JSON.stringify({
+                //                 role: userRole,
+                //                 verifiedBy: userName
+                //             })
+                //         });
+
+                //         const result = await res.json();
+                //         if (res.ok && result.success) {
+                //             alert(result.message);
+                //             // 重新整理名冊
+                //             if (typeof loadRoster === 'function') loadRoster();
+                //         } else {
+                //             alert('核銷失敗：' + (result.message || '伺服器拒絕操作'));
+                //         }
+                //     } catch (err) {
+                //         console.error(err);
+                //         alert('伺服器連線失敗，請檢查網路或後端 Console 報錯！');
+                //     }
+                //};
 
                 //const verifyPayment = async (item) => {
                 //    if (!isAccountant.value) {
