@@ -97,33 +97,64 @@
             }
 
             /* 模式 B：列印單張或多筆收據 (A4 直式、每頁一筆上下雙聯：存根聯 + 收執聯) */
+            body.printing-receipt,
+            body.printing-receipt #app {
+                height: auto !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                background: #fff !important;
+            }
+
+            /* 關鍵：解除 Modal 外層 fixed 與內層 max-h-[75vh] overflow-y-auto 的裁切限制 */
+            body.printing-receipt .receipt-modal-overlay,
+            body.printing-receipt .receipt-modal-box,
+            body.printing-receipt .receipt-scroll-wrap {
+                position: static !important;
+                inset: auto !important;
+                display: block !important;
+                width: 100% !important;
+                max-width: none !important;
+                height: auto !important;
+                max-height: none !important;
+                overflow: visible !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                border: none !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                background: #fff !important;
+            }
+
+            /* 隱藏非收據區域（避免佔據高度導致多出空白頁） */
+            body.printing-receipt #app > *:not(.receipt-modal-overlay) {
+                display: none !important;
+            }
+
             body.printing-receipt #printable-receipt,
             body.printing-receipt #printable-receipt * {
-                visibility: visible;
+                visibility: visible !important;
             }
 
             body.printing-receipt #printable-receipt {
-                position: absolute !important;
-                left: 0 !important;
-                top: 0 !important;
+                position: static !important;
+                display: block !important;
                 width: 100% !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 background: #fff !important;
                 color: #000 !important;
-                display: block !important;
             }
 
             body.printing-receipt .receipt-page {
+                display: block !important;
                 width: 100% !important;
-                height: 278mm !important; /* A4 297mm 扣除上下邊界約 19mm */
-                padding: 2mm !important;
                 margin: 0 !important;
+                padding: 0 !important;
                 box-sizing: border-box !important;
-                display: flex !important;
-                flex-direction: column !important;
-                justify-content: space-between !important;
                 page-break-inside: avoid !important;
+                break-inside: avoid !important;
                 page-break-after: always !important;
                 break-after: page !important;
             }
@@ -134,7 +165,7 @@
             }
 
             body.printing-receipt .receipt-slip {
-                height: 130mm !important;
+                height: 128mm !important;
                 padding: 6mm 8mm !important;
                 border: 2px solid #78350f !important;
                 border-radius: 6px !important;
@@ -143,10 +174,11 @@
                 flex-direction: column !important;
                 justify-content: space-between !important;
                 page-break-inside: avoid !important;
+                break-inside: avoid !important;
             }
 
             body.printing-receipt .receipt-cut-line {
-                margin: 2mm 0 !important;
+                margin: 6mm 0 !important;
                 border-top: 1.5px dashed #475569 !important;
                 text-align: center !important;
             }
@@ -551,8 +583,9 @@
         </div>
 
         <!-- ================= 彈窗：列印單筆 / 多筆收據 Modal (A4 直式一頁雙聯) ================= -->
-        <div v-if="showReceiptModal && receiptRecords.length > 0" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-            <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden text-xs">
+        <div v-if="showReceiptModal && receiptRecords.length > 0"
+             class="receipt-modal-overlay fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+            <div class="receipt-modal-box bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden text-xs">
                 <!-- Modal 操作列 (不列印) -->
                 <div class="bg-slate-800 px-6 py-3.5 text-white flex justify-between items-center no-print">
                     <h3 class="font-bold text-sm flex items-center gap-2">
@@ -562,7 +595,7 @@
                 </div>
 
                 <!-- 實際列印收據區 (每筆一頁 A4 直式：存根聯 + 收執聯) -->
-                <div class="p-4 sm:p-6 bg-slate-100 max-h-[75vh] overflow-y-auto">
+                <div class="receipt-scroll-wrap p-4 sm:p-6 bg-slate-100 max-h-[75vh] overflow-y-auto">
                     <div id="printable-receipt" class="space-y-8">
 
                         <div v-for="(rec, rIdx) in receiptRecords" :key="rec.id || rIdx" class="receipt-page space-y-4">
@@ -1217,4 +1250,4 @@
     </script>
 </body>
 </html>
-```[cite: 1]
+```[cite: 7]
